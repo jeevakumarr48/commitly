@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api import audit_logs, dashboard, findings, policies, repositories, scans, supply_chain
+from .api import audit_logs, dashboard, demo, findings, policies, repositories, scans, supply_chain
 from .config import get_settings
 from .database import SessionLocal, init_db
 from .engine.orchestrator import recover_interrupted
@@ -44,5 +44,5 @@ def health():
     return {"status": "ok", "app": settings.app_name, "ai_provider": provider_status()["active"]}
 
 
-for r in (policies.router, supply_chain.router, findings.router, scans.router, repositories.router, dashboard.router, audit_logs.router):
+for r in (demo.router, policies.router, supply_chain.router, findings.router, scans.router, repositories.router, dashboard.router, audit_logs.router):
     app.include_router(r)

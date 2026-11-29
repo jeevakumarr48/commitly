@@ -36,3 +36,12 @@ def test_dashboard_reflects_db(client):
     assert d["findings_total"] == 0
     assert d["security_debt"] == 0
     assert d["recent_events"]
+
+
+def test_demo_sample_is_labeled(client, sync_scans):
+    r = client.post("/api/demo/sample-repository")
+    assert r.status_code == 201 and r.json()["is_demo"] is True
+    assert client.post("/api/demo/sample-repository").status_code == 409
+    assert client.get("/api/dashboard/overview").json()["demo_data_present"] is True
+    other = client.get("/api/repositories?q=demo-app").json()["items"][0]
+    assert client.post(f"/api/demo/sample-repository/{other['id']}/apply-fixes").status_code == 404

@@ -1,0 +1,17 @@
+# Optional. Local dev does not need Docker: see README "Quick start".
+services:
+  api:
+    build: { context: ./backend, args: { INSTALL_PY_SCANNERS: "true" } }
+    ports: ["8000:8000"]
+    environment:
+      SF_CORS_ORIGINS: http://localhost:3000
+      SF_ANTHROPIC_API_KEY: ${SF_ANTHROPIC_API_KEY:-}
+    volumes: ["sf-data:/data"]
+    mem_limit: 2g
+  web:
+    build: { context: ./frontend, args: { NEXT_PUBLIC_API_URL: http://localhost:8000 } }
+    ports: ["3000:3000"]
+    depends_on: [api]
+    mem_limit: 512m
+volumes:
+  sf-data:

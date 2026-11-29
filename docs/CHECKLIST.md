@@ -1,37 +1,30 @@
-# Implementation checklist
+# Definition of done
 
-Legend: [x] implemented and verified · [~] partial · [ ] not started
+Verified on 2026-11-29 in a Linux build environment with all five scanners installed. It has not been run on Windows yet.
 
-## Phase 1 — Foundation
-- [x] FastAPI app, settings via env, centralized error handler, CORS allow-list
-- [x] SQLAlchemy models for all MVP tables (SQLite, Postgres-compatible types)
-- [x] Repository register/list/get/update/delete with validation + audit entries
-- [x] Dashboard overview computed from DB (no hardcoded metrics)
-- [x] Audit log search, pagination, CSV/JSON export
-- [x] Next.js shell: 9-section nav, overview, repositories, repo detail, audit, settings
-- [x] Unbuilt modules show an explicit "not implemented yet" screen (no fake data)
-- [x] Backend tests passing · frontend typecheck, lint, production build passing
+- [x] Frontend starts (`next build` + `next start`; pages screenshotted)
+- [x] Backend starts (uvicorn; default policies seeded)
+- [x] Database initializes (SQLite, `create_all`)
+- [x] Repository registration works (GitHub URL registration; a live clone was not tested)
+- [x] ZIP upload works securely (traversal, absolute path, symlink, zip-bomb and non-zip cases tested)
+- [x] Available scanners execute (Semgrep, Gitleaks, Trivy, Checkov, Syft)
+- [x] Scanner failures handled (unavailable, timeout, failed, each isolated; restart recovery)
+- [x] Findings stored, normalized, duplicates identified
+- [x] Risk scoring works (factors labeled evidence, context or inferred)
+- [x] AI analysis works with the deterministic fallback (Claude path unit-tested with a mocked client only)
+- [x] Remediation suggestions generated (exact diffs for mechanical fixes, otherwise illustrative)
+- [x] SBOM generation works with Syft (CycloneDX and SPDX export)
+- [x] Policy evaluation works; critical violations block release
+- [x] Re-scanning updates posture (sample: blocked → warnings, 51 auto-resolved)
+- [x] Dashboard shows backend data only
+- [x] Audit history searchable and exportable
+- [x] Important UI controls call real endpoints; unbuilt modules are labeled
+- [x] Tests pass: backend 39/39, frontend 7/7, lint, typecheck, build
+- [x] README with setup instructions
+- [x] Reproducible 5-minute demo (docs/DEMO.md)
 
-## Phase 2 — Repository & scanning
-- [x] Secure ZIP upload (size caps, traversal/absolute-path rejection, symlink skip, zip-bomb streaming cap) — tested
-- [~] Shallow git clone for GitHub repos (hooks/submodules/LFS off) — implemented, not yet tested against a live repo
-- [x] Scanner adapters: Semgrep, Gitleaks, Trivy, Checkov, Syft with availability detection — all 5 verified on the sample repo
-- [x] Bounded background orchestrator (thread pool, per-scanner timeout, failure isolation, restart recovery)
-- [x] Raw result storage (redacted, 2 MB cap) + "Raw output" viewer
-- [x] Normalized schema + fingerprints; cross-scanner merge (Gitleaks+Semgrep same line → 1 finding) — tested
-- [x] Auto-resolve on rescan only when the reporting scanner succeeded; reopen on regression — tested
-- [x] Incremental: unchanged source reuses previous results; Full rescan forces
-- [x] UI: Upload ZIP, Upload new version, Run scan / Full rescan, live status polling, scan history, Settings → Scanners
-- Verified: 23 backend tests pass (E2E upload → scan → fix → rescan with real scanners); live run on sample: 69 raw → 67 unique
-
-## Phase 3 — Intelligence
-- [ ] Findings API + UI, explainable risk scoring
-- [ ] AI provider abstraction: rule-based (default), Claude (optional)
-
-## Phase 4–8
-- [ ] Remediation patches, SBOM, dependency diff
-- [ ] Policy engine, release readiness
-- [ ] Sample vulnerable repo, E2E test, demo script
-
-## Postponed (post-MVP)
-Full GitHub App, local LLM provider, Alembic migrations, multi-tenant RBAC.
+## Not done / not verified
+- Docker images and GitHub Actions workflow: written, not built or run (no Docker daemon in the build environment)
+- `trivy image` container scanning: implemented, not exercised against a real image
+- PostgreSQL: models use portable types, but the app has not been run against Postgres
+- Pull-request webhook gate, local LLM provider, multi-user auth/RBAC, Alembic migrations: not implemented

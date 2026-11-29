@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import useSWR from "swr";
 import { Activity, FlaskConical } from "lucide-react";
-import { fetcher, type Overview } from "@/lib/api";
+import { api, fetcher, type Overview, type Repository } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { Stat } from "@/components/stat";
@@ -15,7 +17,15 @@ import { Empty, ErrorState, Skeleton } from "@/components/ui/states";
 const dash = (v: number | null | undefined, suffix = "") => (v === null || v === undefined ? "—" : `${v}${suffix}`);
 
 export default function OverviewPage() {
+  const router = useRouter();
   const { data, error, isLoading, mutate } = useSWR<Overview>("/api/dashboard/overview", fetcher, { refreshInterval: 15000 });
+  const loadSample = async () => {
+    try {
+      const repo = await api<Repository>("/api/demo/sample-repository", { method: "POST" });
+      toast.success("Sample repository loaded. Scanning now.");
+      router.push(`/repositories/${repo.id}`);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not load sample"); }
+  };
 
   return (
     <>
@@ -34,14 +44,16 @@ export default function OverviewPage() {
             <Stat label="Avg security score" value={dash(data.average_security_score)} hint="0–100, from latest scans" />
             <Stat label="Mean time to remediate" value={dash(data.mean_time_to_remediate_hours, " h")} hint="Resolved findings only" />
             <Stat label="Releases blocked" value={data.release_status_counts.blocked ?? 0} tone={(data.release_status_counts.blocked ?? 0) > 0 ? "critical" : undefined}
-              hint={`${data.release_status_counts.ready ?? 0} ready · ${data.release_status_counts.warnings ?? 0} with warnings`} />
+              hint={`${data.release_status_counts.ready ?? 0} ready · ${data.release_status_counts.warnings ?? 0} with warnings · avg readiness ${dash(data.average_readiness_score)}`} />
             <Stat label="Last scan" value={<span className="text-base">{data.last_scan ? data.last_scan.status : "—"}</span>}
               hint={data.last_scan ? formatDate(data.last_scan.created_at) : "No scans yet"} />
           </div>
 
           {data.repositories === 0 ? (
             <Card><Empty title="No repositories yet" hint="Register a GitHub repository or upload a ZIP archive to run your first scan.">
-              <Button asChild size="sm"><Link href="/repositories">Add repository</Link></Button>
+              <div className="flex gap-2"><Button asChild size="sm"><Link href="/repositories">Add repository</Link></Button>
+                <Button size="sm" variant="secondary" onClick={loadSample}>Load sample repository (demo data)</Button></div>
+              <p className="max-w-md text-[11px] text-muted">The sample is an intentionally vulnerable app with fake credentials. It is scanned for real and labeled “sample” everywhere.</p>
             </Empty></Card>
           ) : (
             <div className="grid gap-6 lg:grid-cols-3">

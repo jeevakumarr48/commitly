@@ -1,61 +1,86 @@
 # SentinelForge
 
-AI-assisted Secure SDLC platform: scan → normalize → correlate → risk-score → explain → remediate → policy → release decision → audit.
+AI-assisted Secure SDLC platform. It orchestrates open-source scanners and adds the intelligence layer on top:
 
-> Status: **Phase 2 (repository + scanning)**. See `docs/CHECKLIST.md` for what is implemented, simulated, or planned.
+**scan → normalize → correlate → risk-score → explain → remediate → policy → release decision → audit**
 
-## Quick start (Windows / macOS / Linux)
+Everything runs locally and free: SQLite, open-source scanners, and a deterministic rule-based analyst. The Claude API is optional.
 
-Requirements: Python 3.11+, Node 20+. No paid services, no cloud, no API key required.
+## Quick start
+
+Requires Python 3.11+ and Node 20+.
 
 ```bash
-# Backend (http://localhost:8000, Swagger at /docs)
+# 1. Backend: http://localhost:8000 (Swagger UI at /docs)
 cd backend
 python -m venv .venv
-.venv\Scripts\activate        # Windows  (macOS/Linux: source .venv/bin/activate)
+.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-copy .env.example .env         # macOS/Linux: cp .env.example .env
-uvicorn app.main:app --reload --port 8000
+copy .env.example .env             # macOS/Linux: cp .env.example .env
+uvicorn app.main:app --port 8000
 
-# Frontend (http://localhost:3000), in a second terminal
+# 2. Frontend: http://localhost:3000 (second terminal)
 cd frontend
 npm install
 npm run dev
 ```
 
-Tests: `cd backend && python -m pytest -q`
+Open http://localhost:3000 and click **Load sample repository (demo data)**, or upload your own ZIP.
+The five-minute demo script is in [docs/DEMO.md](docs/DEMO.md).
 
-## Scanners (all optional, all free)
-SentinelForge runs whichever scanners it finds on `PATH` and marks the rest **unavailable**; it never invents results.
-Check what was detected under **Settings → Scanners** or `GET /api/scanners`.
+## Scanners (optional, free)
+SentinelForge runs whichever scanners are on `PATH`. Missing ones show as **unavailable** and are never faked.
+See **Settings → Scanners** or `GET /api/scanners`.
 
 | Scanner | Purpose | Install |
 |---|---|---|
-| Semgrep | SAST | `pip install semgrep` (Windows native support is newer; use WSL if it fails) |
+| Semgrep | SAST | `pip install semgrep` (on Windows, use WSL if native install fails) |
 | Checkov | IaC | `pip install checkov` |
 | Gitleaks | Secrets | Release binary from github.com/gitleaks/gitleaks/releases |
-| Trivy | Dependencies (SCA) | Release binary from github.com/aquasecurity/trivy/releases (downloads its vuln DB on first run) |
-| Syft | SBOM | Release binary from github.com/anchore/syft/releases |
+| Trivy | Dependencies, container images | Release binary from github.com/aquasecurity/trivy/releases (downloads its vulnerability DB on first run) |
+| Syft | SBOM (CycloneDX + SPDX) | Release binary from github.com/anchore/syft/releases |
 
-A binary that is not on `PATH` can be pointed to with `SF_SCANNER_BIN_<NAME>`, e.g. `SF_SCANNER_BIN_GITLEAKS=C:\tools\gitleaks.exe`.
-Semgrep uses the bundled offline ruleset in `backend/rules/semgrep` (no account or network needed); set `SF_SEMGREP_CONFIG=auto` for the full registry.
+A binary that isn't on `PATH` can be set with `SF_SCANNER_BIN_<NAME>`, for example `SF_SCANNER_BIN_GITLEAKS=C:\tools\gitleaks.exe`.
+Semgrep uses the bundled offline rules in `backend/rules/semgrep`, with no account or network needed. `SF_SEMGREP_CONFIG=auto` uses the registry instead.
 
-**Isolation:** uploads are size-capped and extracted with path-traversal, symlink and zip-bomb protection. Git clones are shallow with hooks,
-submodules and LFS disabled. Scanners run as argument arrays (no shell), with timeouts and a minimal environment. Repository code is never executed.
-Identical sources are not rescanned (content hash); use **Full rescan** to force.
+## Configuration
+All settings are `SF_*` environment variables. See `backend/.env.example`. `.env` is git-ignored.
 
-## Demo sample
-`samples/vulnerable-shop` is an intentionally insecure app with planted, **fake** credentials. Zip it and upload it on the Repositories page.
+| Variable | Default | Purpose |
+|---|---|---|
+| `SF_DATABASE_URL` | `sqlite:///./sentinelforge.db` | Use `postgresql+psycopg://…` for Postgres (after `pip install psycopg[binary]`) |
+| `SF_ENABLED_SCANNERS` | all five | Comma list to enable or disable adapters |
+| `SF_SCAN_TIMEOUT_SECONDS` | 300 | Per-scanner timeout |
+| `SF_MAX_CONCURRENT_SCANS` | 1 | Background worker pool size (laptop friendly) |
+| `SF_MAX_UPLOAD_MB` / `SF_MAX_EXTRACTED_MB` | 50 / 300 | Upload and zip-bomb limits |
+| `SF_ANTHROPIC_API_KEY` | empty | Enables the Claude provider. Without it the rule-based analyst is used. **Claude Pro does not include API credits.** |
+| `SF_ANTHROPIC_MODEL` / `SF_ANTHROPIC_EFFORT` | `claude-opus-5-5` / `low` | Model and effort for the optional provider |
+| `SF_RISK_WEIGHTS` | empty | JSON overrides for risk weights (`backend/app/engine/risk.py`) |
+
+## What is real, what is not
+
+| Status | Capability |
+|---|---|
+| **Implemented and tested** | ZIP upload with traversal, symlink and zip-bomb protection; 5 scanner adapters; background orchestration with timeouts; normalization; cross-scanner dedup; auto-resolve on rescan; explainable risk scoring; rule-based AI analyst; mechanical patch suggestions with static validation; SBOM, dependency inventory and diff; policy engine with simulation; release readiness; audit log with CSV/JSON export; labeled demo data |
+| **Implemented, not verified end-to-end here** | Claude provider (unit-tested with a mocked client; needs your API key for a live run); GitHub repo clone (no live clone tested); `trivy image` container scans (adapter written, no image scanned in testing); Dockerfiles and GitHub Actions CI (written, not built/run) |
+| **Not implemented (planned)** | Pull-request webhook gate, local LLM provider, multi-user auth and RBAC (single local operator for now), Alembic migrations |
+
+## Tests
+```bash
+cd backend && python -m pytest -q        # 39 tests; scanner-dependent tests skip when scanners are missing
+cd frontend && npm test && npm run lint && npx tsc --noEmit && npm run build
+```
 
 ## Layout
 ```
-backend/   FastAPI + SQLAlchemy (SQLite default, PostgreSQL via SF_DATABASE_URL)
-  app/models.py     all tables (repos, scans, findings, SBOM, policies, AI, patches, audit)
-  app/api/          REST routers
-frontend/  Next.js 16 + TypeScript + Tailwind 4, shadcn-style components in src/components/ui
+backend/app/
+  api/          REST routers (repositories, scans, findings, supply chain, policies, audit, dashboard, demo)
+  scanners/     adapter interface + Semgrep, Gitleaks, Trivy (fs + image), Checkov, Syft
+  engine/       orchestrator, ingest (normalize + correlate), risk, policy, post-scan hook
+  ai/           provider abstraction: rule_based (default), claude_provider (optional), context, validation
+  workspace.py  secure extraction and clone      redaction.py  secret masking
+backend/rules/semgrep/   offline SAST rules
+frontend/src/            Next.js app (shadcn-style components in components/ui)
+samples/                 intentionally vulnerable demo app + remediated variant builder
+docs/                    ARCHITECTURE.md, DEMO.md, CHECKLIST.md
 ```
-
-## Configuration
-All settings are `SF_*` environment variables (see `backend/.env.example`). `.env` is git-ignored.
-`SF_ANTHROPIC_API_KEY` is optional: without it the deterministic rule-based analyst is used.
-A Claude Pro subscription does **not** include API credits.

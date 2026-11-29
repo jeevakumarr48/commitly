@@ -122,3 +122,12 @@ def decide_patch(pid: str, body: PatchDecision, db: Session = Depends(get_db), a
 @router.get("/api/ai/status", tags=["system"])
 def ai_status():
     return ai.provider_status()
+
+
+@router.get("/api/ai/analyses")
+def recent_analyses(limit: int = Query(20, ge=1, le=100), db: Session = Depends(get_db)):
+    rows = db.execute(select(AIAnalysis, Finding).join(Finding, Finding.id == AIAnalysis.finding_id)
+                      .order_by(AIAnalysis.created_at.desc()).limit(limit)).all()
+    return [{"id": a.id, "finding_id": f.id, "finding_title": f.title, "severity": f.severity, "repository_id": f.repository_id,
+             "provider": a.provider, "model": a.model, "confidence": a.confidence, "summary": a.output.get("explanation", "")[:240],
+             "created_at": a.created_at} for a, f in rows]

@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { ArrowLeft, FileJson, Play, RotateCw, Trash2 } from "lucide-react";
-import { API_URL, api, fetcher, isActive, type AuditLog, type Page, type Repository, type Scan, type ScanDetail } from "@/lib/api";
+import { ArrowLeft, FileJson, Gavel, Play, RotateCw, Trash2 } from "lucide-react";
+import { API_URL, api, fetcher, isActive, type AuditLog, type Page, type ReleaseEvaluation, type Repository, type Scan, type ScanDetail } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { ScanStatus } from "@/components/scan-status";
@@ -27,14 +27,23 @@ export function RepositoryDetail() {
   const { data: scans, mutate: mutateScans } = useSWR<Page<Scan>>(`/api/scans?repository_id=${id}&page_size=20`, fetcher, {
     // Poll only while a scan is in flight; stop once it settles.
     refreshInterval: (d) => (d?.items.some(isActive) ? 3000 : 0),
-    onSuccess: (d) => { if (!d.items.some(isActive)) mutateRepo(); },
+    onSuccess: (d) => { if (!d.items.some(isActive)) { mutateRepo(); mutateEvals(); } },
   });
   const activeId = selected ?? scans?.items[0]?.id;
   const { data: scan } = useSWR<ScanDetail>(activeId ? `/api/scans/${activeId}` : null, fetcher, {
     refreshInterval: (d) => (isActive(d) ? 3000 : 0),
   });
   const { data: events, mutate: mutateEvents } = useSWR<Page<AuditLog>>(`/api/audit-logs?repository_id=${id}&page_size=10`, fetcher);
+  const { data: evals, mutate: mutateEvals } = useSWR<Page<ReleaseEvaluation>>(`/api/repositories/${id}/release-evaluations?page_size=1`, fetcher);
   const running = scans?.items.some(isActive);
+  const release = evals?.items[0];
+
+  const evaluate = async () => {
+    try {
+      const ev = await api<ReleaseEvaluation>(`/api/repositories/${id}/evaluate-release`, { method: "POST" });
+      toast.success(`Release decision: ${ev.status}`); mutateEvals(); mutateRepo(); mutateEvents();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Evaluation failed"); }
+  };
 
   const startScan = async (force = false) => {
     try {
@@ -58,7 +67,11 @@ export function RepositoryDetail() {
   return (
     <>
       <Link href="/repositories" className="mb-3 inline-flex items-center gap-1 text-xs text-muted hover:text-foreground"><ArrowLeft className="size-3" />Repositories</Link>
+      {repo.is_demo && <p className="mb-3 rounded border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet">Sample data: an intentionally vulnerable demo app with fabricated credentials. Scan results are real scanner output for this sample.</p>}
       <PageHeader title={repo.name} subtitle={repo.url ?? "Uploaded ZIP archive"} actions={<>
+        {repo.is_demo && <Button size="sm" variant="secondary" disabled={running} onClick={async () => {
+          try { await api(`/api/demo/sample-repository/${id}/apply-fixes`, { method: "POST" }); toast.success("Remediated sample uploaded. Rescanning."); setSelected(null); mutateScans(); }
+          catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } }}>Apply sample fixes</Button>}
         {repo.source_type === "zip" && <UploadZipDialog repoId={repo.id} label="Upload new version" onDone={() => { setSelected(null); mutateScans(); }} />}
         <Button size="sm" variant="outline" disabled={running} onClick={() => startScan(true)} title="Ignore the unchanged-source cache"><RotateCw />Full rescan</Button>
         <Button size="sm" disabled={running} onClick={() => startScan(false)}><Play />{running ? "Scanning…" : "Run scan"}</Button>
@@ -77,6 +90,8 @@ export function RepositoryDetail() {
           <p className="flex justify-between"><span className="text-muted">Criticality</span><span className="capitalize">{repo.business_criticality}</span></p>
           <p className="flex justify-between"><span className="text-muted">Internet-facing</span>{repo.internet_facing ? "Yes" : "No"}</p>
           <p className="flex justify-between"><span className="text-muted">Last scan</span><span className="text-xs">{formatDate(repo.last_scan_at)}</span></p>
+          <Link href={`/findings?repository_id=${repo.id}`} className="block pt-2 text-xs text-accent hover:underline">View findings →</Link>
+          <Link href={`/supply-chain?repository_id=${repo.id}`} className="block text-xs text-accent hover:underline">Dependencies & SBOM →</Link>
         </CardContent></Card>
 
         <Card className="lg:col-span-2">
@@ -108,6 +123,24 @@ export function RepositoryDetail() {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="mt-6"><CardHeader><CardTitle className="flex items-center gap-2"><Gavel className="size-4 text-accent" />Release readiness</CardTitle>
+        <div className="flex items-center gap-3">{release && <><Badge tone={release.status}>{release.status}</Badge>
+          <span className="text-sm tabular-nums">{release.readiness_score}/100</span></>}
+          <Button size="sm" variant="outline" onClick={evaluate}>Evaluate release</Button></div></CardHeader>
+        <CardContent>{!release ? <p className="text-sm text-muted">Not evaluated yet. Evaluation runs automatically after every scan.</p> : (
+          <div className="grid gap-6 md:grid-cols-2">
+            <div><p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Why</p>
+              {release.reasons.length === 0 ? <p className="text-sm text-emerald-400">All enabled policies pass.</p> : (
+                <ul className="space-y-1.5 text-sm">{release.reasons.map((r) => (
+                  <li key={r.text} className="flex gap-2"><Badge tone={r.type === "blocking" ? "blocked" : r.type === "warning" ? "warnings" : "info"}>{r.type.replace("_", " ")}</Badge><span>{r.text}</span></li>))}</ul>)}
+              <p className="mt-3 text-[11px] text-muted">Policy decisions override the score: any blocking policy caps it below 40. Evaluated {formatDate(release.created_at)}.</p></div>
+            <div><p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Policy decisions</p>
+              <ul className="divide-y divide-border text-xs">{release.decisions.map((d) => (
+                <li key={d.policy_key} className="flex items-center justify-between gap-2 py-1.5"><span><code>{d.policy_key}</code> <span className="text-muted">v{d.policy_version} · {d.reason}</span></span>
+                  <Badge tone={d.result === "pass" ? "ready" : d.result === "fail" ? "blocked" : d.result === "warn" ? "warnings" : "neutral"}>{d.result.replace("_", " ")}</Badge></li>))}</ul></div>
+          </div>)}
+        </CardContent></Card>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2"><CardHeader><CardTitle>Scan history</CardTitle></CardHeader><CardContent>
