@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+/* SentinelForge dark-first theme (shadcn-style tokens) */
+:root {
+  --background: #0a0f1c;
+  --surface: #0f1626;
+  --surface-2: #141d31;
+  --border: #1f2a40;
+  --foreground: #e6ebf5;
+  --muted: #8a97b1;
+  --primary: #3b82f6;
+  --accent: #22d3ee;
+  --violet: #8b5cf6;
+  --sev-critical: #ef4444;
+  --sev-high: #f97316;
+  --sev-medium: #eab308;
+  --sev-low: #3b82f6;
+  --sev-info: #64748b;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-accent: var(--accent);
+  --color-violet: var(--violet);
+  --color-sev-critical: var(--sev-critical);
+  --color-sev-high: var(--sev-high);
+  --color-sev-medium: var(--sev-medium);
+  --color-sev-low: var(--sev-low);
+  --color-sev-info: var(--sev-info);
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Inter, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: ui-sans-serif, system-ui, "Segoe UI", Inter, sans-serif;
+}
+
+* { border-color: var(--border); }

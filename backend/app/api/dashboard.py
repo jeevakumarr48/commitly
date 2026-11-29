@@ -1,0 +1,71 @@
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ..config import get_settings
+from ..database import get_db
+from ..models import AuditLog, Finding, Repository, ScanJob, ScannerExecution
+
+router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+
+# Weighted "security debt" points per open finding. Documented, configurable later.
+DEBT_WEIGHTS = {"critical": 10, "high": 5, "medium": 2, "low": 1, "info": 0}
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+@router.get("/overview")
+def overview(db: Session = Depends(get_db)):
+    """All values are computed from the database. Nothing is hardcoded."""
+    repo_count = db.scalar(select(func.count(Repository.id))) or 0
+    total = db.scalar(select(func.count(Finding.id))) or 0
+    open_by_sev = dict(db.execute(
+        select(Finding.severity, func.count()).where(Finding.status == "open").group_by(Finding.severity)).all())
+    by_status = dict(db.execute(select(Finding.status, func.count()).group_by(Finding.status)).all())
+    by_category = dict(db.execute(
+        select(Finding.category, func.count()).where(Finding.status == "open").group_by(Finding.category)).all())
+
+    resolved = db.execute(select(Finding.first_seen_at, Finding.resolved_at).where(Finding.resolved_at.is_not(None))).all()
+    mttr_hours = None
+    if resolved:
+        secs = [(_aware(r) - _aware(f)).total_seconds() for f, r in resolved]
+        mttr_hours = round(sum(secs) / len(secs) / 3600, 2)
+
+    scores = [s for s in db.scalars(select(Repository.security_score).where(Repository.security_score.is_not(None)))]
+    release = dict(db.execute(select(Repository.release_status, func.count())
+                              .where(Repository.release_status.is_not(None)).group_by(Repository.release_status)).all())
+
+    last_scan = db.scalar(select(ScanJob).order_by(ScanJob.created_at.desc()).limit(1))
+    scanner_status = []
+    if last_scan:
+        scanner_status = [{"scanner": e.scanner, "status": e.status, "findings": e.findings_count,
+                           "duration_ms": e.duration_ms}
+                          for e in db.scalars(select(ScannerExecution).where(ScannerExecution.scan_id == last_scan.id))]
+
+    events = db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(10)).all()
+    demo_present = bool(db.scalar(select(func.count(Repository.id)).where(Repository.is_demo.is_(True))))
+
+    return {
+        "repositories": repo_count,
+        "findings_total": total,
+        "open_by_severity": {s: open_by_sev.get(s, 0) for s in DEBT_WEIGHTS},
+        "open_by_category": by_category,
+        "status_counts": {"open": by_status.get("open", 0), "resolved": by_status.get("resolved", 0),
+                          "accepted": by_status.get("accepted", 0), "false_positive": by_status.get("false_positive", 0)},
+        "security_debt": sum(DEBT_WEIGHTS.get(s, 0) * c for s, c in open_by_sev.items()),
+        "mean_time_to_remediate_hours": mttr_hours,
+        "average_security_score": round(sum(scores) / len(scores), 1) if scores else None,
+        "release_status_counts": release,
+        "last_scan": {"id": last_scan.id, "status": last_scan.status, "repository_id": last_scan.repository_id,
+                      "created_at": last_scan.created_at} if last_scan else None,
+        "scanner_status": scanner_status,
+        "recent_events": [{"id": e.id, "action": e.action, "entity_type": e.entity_type, "entity_id": e.entity_id,
+                           "repository_id": e.repository_id, "actor": e.actor, "created_at": e.created_at}
+                          for e in events],
+        "demo_data_present": demo_present,
+        "demo_mode": get_settings().demo_mode,
+    }

@@ -1,0 +1,42 @@
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from .api import audit_logs, dashboard, repositories
+from .config import get_settings
+from .database import init_db
+
+log = logging.getLogger("sentinelforge")
+settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    init_db()
+    yield
+
+
+app = FastAPI(title="SentinelForge API", version="0.1.0", lifespan=lifespan,
+              description="AI-assisted Secure SDLC orchestration. Interactive docs at /docs.")
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=False,
+                   allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "Authorization"])
+
+
+@app.exception_handler(Exception)
+async def unhandled(request: Request, exc: Exception):
+    # Centralized handler: log server-side, never leak internals to the client.
+    log.exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+
+
+@app.get("/api/health", tags=["system"])
+def health():
+    return {"status": "ok", "app": settings.app_name, "ai_provider": "claude" if settings.anthropic_api_key else "rule_based"}
+
+
+for r in (repositories.router, dashboard.router, audit_logs.router):
+    app.include_router(r)
