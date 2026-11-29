@@ -19,7 +19,7 @@ from ..scanners.base import NormalizedFinding
 from ..workspace import WorkspaceError, content_hash, git_clone, repo_workspace
 from . import ingest
 
-log = logging.getLogger("sentinelforge.orchestrator")
+log = logging.getLogger("commitly.orchestrator")
 _executor: ThreadPoolExecutor | None = None
 
 

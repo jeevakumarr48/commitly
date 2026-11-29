@@ -3,7 +3,7 @@
 Every point added or removed is recorded as a factor with its kind:
   evidence  – directly observed by a scanner (e.g. secret detected, CVE has a fix)
   context   – declared by the user about the repository (criticality, internet exposure)
-  inferred  – SentinelForge's reasoning from the weakness class (e.g. injection is commonly exploitable)
+  inferred  – Commitly's reasoning from the weakness class (e.g. injection is commonly exploitable)
 Reachability is never claimed: no call-graph analysis is performed, and the factor says so.
 Weights are configurable via SF_RISK_WEIGHTS (JSON object overriding DEFAULT_WEIGHTS keys).
 """
@@ -50,7 +50,7 @@ def score_finding(f: Finding, repo: Repository, now: datetime | None = None) -> 
     factors = [_f("Scanner severity", w[f"base_{f.severity}"], "evidence", f"{', '.join(f.scanners or [])} reported {f.severity}")]
     if "default" in (evidence.get("severity_sources") or []) and len(evidence.get("severity_sources")) == 1:
         factors.append(_f("Severity not provided by scanner", w["default_severity_penalty"], "inferred",
-                          "Scanner gave no severity; SentinelForge default applied, so confidence is lower"))
+                          "Scanner gave no severity; Commitly default applied, so confidence is lower"))
     if f.category == "secret":
         factors.append(_f("Secret exposure", w["secret_exposure"], "evidence",
                           "Credential-like value committed to source; assume it is compromised"))

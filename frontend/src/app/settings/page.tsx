@@ -27,7 +27,7 @@ export default function SettingsPage() {
       )}
       {scanners && (
         <Card className="mt-6"><CardHeader><CardTitle>Scanners</CardTitle></CardHeader><CardContent>
-          <p className="mb-3 text-xs text-muted">Detected on the backend host. Unavailable scanners are skipped and reported as such; SentinelForge never invents their results.
+          <p className="mb-3 text-xs text-muted">Detected on the backend host. Unavailable scanners are skipped and reported as such; Commitly never invents their results.
             Enable or disable with <code>SF_ENABLED_SCANNERS</code>.</p>
           <Table>
             <THead><TR><TH>Scanner</TH><TH>Purpose</TH><TH>Status</TH><TH>Version / install</TH></TR></THead>

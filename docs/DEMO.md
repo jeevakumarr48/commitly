@@ -1,11 +1,11 @@
 # Five-minute demo
 
-**Setup (before the demo):** backend and frontend running, Semgrep, Gitleaks, Trivy, Checkov and Syft on `PATH`, and an empty database (delete `backend/sentinelforge.db`).
+**Setup (before the demo):** backend and frontend running, Semgrep, Gitleaks, Trivy, Checkov and Syft on `PATH`, and an empty database (delete `backend/commitly.db`).
 Run Trivy once beforehand so its vulnerability DB is cached.
 
 | Time | Do | Say |
 |---|---|---|
-| 0:00 | Open **Overview** (empty) | "SentinelForge sits on top of the scanners teams already use and decides what matters." |
+| 0:00 | Open **Overview** (empty) | "Commitly sits on top of the scanners teams already use and decides what matters." |
 | 0:20 | Click **Load sample repository (demo data)** | "This is an intentionally vulnerable shop app, labeled as a sample. The scan is real." |
 | 0:40 | Repository page: watch scanner rows finish | "Five scanners ran one after another, each isolated with a timeout. 69 raw results became 67 findings: Gitleaks and Semgrep both caught the same secrets, so we merged them." |
 | 1:30 | **Release readiness** card: **BLOCKED** | "Deterministic policies, not AI, block this release: 4 criticals and 3 exposed secrets. Each decision links to its evidence." |

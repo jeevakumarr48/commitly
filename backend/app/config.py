@@ -7,8 +7,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SF_", env_file=".env", extra="ignore")
 
-    app_name: str = "SentinelForge"
-    database_url: str = "sqlite:///./sentinelforge.db"
+    app_name: str = "Commitly"
+    database_url: str = "sqlite:///./commitly.db"
     cors_origins: str = "http://localhost:3000"
     data_dir: Path = Path("./data")
     max_upload_mb: int = 50

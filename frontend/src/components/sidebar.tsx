@@ -12,7 +12,7 @@ export function Sidebar() {
       <div className="flex items-center gap-2 px-5 py-5">
         <ShieldCheck className="size-6 text-accent" />
         <div>
-          <p className="text-sm font-semibold tracking-wide">SentinelForge</p>
+          <p className="text-sm font-semibold tracking-wide">Commitly</p>
           <p className="text-[10px] uppercase tracking-widest text-muted">Secure SDLC</p>
         </div>
       </div>

@@ -1,9 +1,9 @@
-# SentinelForge API. Small by default; scanners are opt-in to keep the image light.
-#   docker build -t sentinelforge-api backend
-#   docker build --build-arg INSTALL_PY_SCANNERS=true -t sentinelforge-api backend   # + Semgrep, Checkov (~400 MB more)
+# Commitly API. Small by default; scanners are opt-in to keep the image light.
+#   docker build -t commitly-api backend
+#   docker build --build-arg INSTALL_PY_SCANNERS=true -t commitly-api backend   # + Semgrep, Checkov (~400 MB more)
 FROM python:3.12-slim
 ARG INSTALL_PY_SCANNERS=false
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 SF_DATA_DIR=/data SF_DATABASE_URL=sqlite:////data/sentinelforge.db
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 SF_DATA_DIR=/data SF_DATABASE_URL=sqlite:////data/commitly.db
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/* \
  && useradd --create-home --uid 10001 app && mkdir /data && chown app /data
 WORKDIR /app

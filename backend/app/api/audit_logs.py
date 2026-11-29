@@ -43,7 +43,7 @@ def export_audit_logs(format: str = Query("csv", pattern="^(csv|json)$"), q: str
             for r in db.scalars(_query(q, action, repository_id).order_by(AuditLog.created_at.desc()).limit(50000))]
     if format == "json":
         return Response(json.dumps(rows, indent=2), media_type="application/json",
-                        headers={"Content-Disposition": "attachment; filename=sentinelforge-audit.json"})
+                        headers={"Content-Disposition": "attachment; filename=commitly-audit.json"})
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=list(AuditLogOut.model_fields))
     w.writeheader()
@@ -51,4 +51,4 @@ def export_audit_logs(format: str = Query("csv", pattern="^(csv|json)$"), q: str
         r["details"] = json.dumps(r["details"])
         w.writerow(r)
     return Response(buf.getvalue(), media_type="text/csv",
-                    headers={"Content-Disposition": "attachment; filename=sentinelforge-audit.csv"})
+                    headers={"Content-Disposition": "attachment; filename=commitly-audit.csv"})

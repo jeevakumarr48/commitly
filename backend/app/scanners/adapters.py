@@ -32,7 +32,7 @@ class SemgrepAdapter(ScannerAdapter):
         for r in data.get("results", []):
             extra = r.get("extra", {})
             meta = extra.get("metadata", {}) or {}
-            sev = meta.get("sentinelforge_severity") or extra.get("severity")
+            sev = meta.get("commitly_severity") or extra.get("severity")
             res.findings.append(NormalizedFinding(
                 scanner=self.name, rule_id=r["check_id"] if get_settings().semgrep_config else r["check_id"].rsplit(".", 1)[-1],
                 category="secret" if meta.get("category") == "secret" else "sast",
@@ -173,7 +173,7 @@ class CheckovAdapter(ScannerAdapter):
                 res.findings.append(NormalizedFinding(
                     scanner=self.name, rule_id=c["check_id"], category="iac",
                     severity=norm_severity(sev or mapped),
-                    severity_source="scanner" if sev else ("sentinelforge_map" if mapped else "default"),
+                    severity_source="scanner" if sev else ("commitly_map" if mapped else "default"),
                     title=c.get("check_name") or c["check_id"], description=f"Resource {c.get('resource')} failed {c['check_id']}.",
                     file_path=rel_path((c.get("file_path") or "").lstrip("/"), src), line=lr[0], end_line=lr[1],
                     references=[c["guideline"]] if c.get("guideline") else [],

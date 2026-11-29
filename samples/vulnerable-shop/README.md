@@ -1,6 +1,6 @@
-# vulnerable-shop (SentinelForge sample — INTENTIONALLY INSECURE)
+# vulnerable-shop (Commitly sample — INTENTIONALLY INSECURE)
 
-Controlled test cases for the SentinelForge demo. **Do not deploy.** Every credential here is a
+Controlled test cases for the Commitly demo. **Do not deploy.** Every credential here is a
 fabricated, non-functional placeholder generated for testing; none grants access to anything.
 
 | File | Planted issue | Expected scanner |

@@ -11,7 +11,7 @@ from .database import SessionLocal, init_db
 from .engine.orchestrator import recover_interrupted
 from .engine.policy import seed_default_policies
 
-log = logging.getLogger("sentinelforge")
+log = logging.getLogger("commitly")
 settings = get_settings()
 
 
@@ -25,7 +25,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="SentinelForge API", version="0.1.0", lifespan=lifespan,
+app = FastAPI(title="Commitly API", version="0.1.0", lifespan=lifespan,
               description="AI-assisted Secure SDLC orchestration. Interactive docs at /docs.")
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=False,
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "Authorization"])

@@ -103,7 +103,7 @@ def download_patch(pid: str, db: Session = Depends(get_db)):
     if not x:
         raise HTTPException(404, "Patch not found")
     body = x.diff or f"# {x.summary}\n# Illustrative suggestion (not an applicable patch)\n\n# Before\n{x.before_code or ''}\n\n# After\n{x.after_code or ''}\n"
-    return Response(body, media_type="text/x-diff", headers={"Content-Disposition": f"attachment; filename=sentinelforge-{pid[:8]}.patch"})
+    return Response(body, media_type="text/x-diff", headers={"Content-Disposition": f"attachment; filename=commitly-{pid[:8]}.patch"})
 
 
 @router.post("/api/patches/{pid}/decision", response_model=SuggestedPatchOut)

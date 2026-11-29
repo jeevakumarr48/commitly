@@ -122,7 +122,7 @@ def git_clone(url: str, branch: str, dest: Path, timeout: int = 120) -> str | No
     if not url.startswith("https://"):
         raise WorkspaceError("Only https:// git URLs are supported")
     if shutil.which("git") is None:
-        raise WorkspaceError("git is not installed on the SentinelForge host")
+        raise WorkspaceError("git is not installed on the Commitly host")
     _reset_dir(dest)
     env = {**_minimal_env(), "GIT_TERMINAL_PROMPT": "0", "GIT_LFS_SKIP_SMUDGE": "1"}
     cmd = ["git", "-c", "core.hooksPath=/dev/null", "-c", "protocol.file.allow=never", "-c", "core.symlinks=false",

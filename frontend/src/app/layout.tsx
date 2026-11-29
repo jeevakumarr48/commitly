@@ -5,7 +5,7 @@ import { MobileNav, Sidebar } from "@/components/sidebar";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SentinelForge · Secure SDLC",
+  title: "Commitly · Secure SDLC",
   description: "AI-assisted security orchestration from commit to release.",
 };
 

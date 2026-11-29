@@ -111,7 +111,7 @@ export function FindingDetailView() {
               <li key={x.factor} className="text-xs"><div className="flex items-center justify-between gap-2"><span className="font-medium">{x.factor}</span>
                 <span className="flex items-center gap-1"><Badge tone={KIND_TONE[x.kind]}>{x.kind}</Badge><span className="w-10 text-right tabular-nums text-muted">{x.delta > 0 ? "+" : ""}{Math.round(x.delta * 10)}</span></span></div>
                 <p className="text-muted">{x.detail}</p></li>))}</ul>
-            <p className="text-[11px] text-muted">Evidence = observed by a scanner. Context = declared on the repository. Inferred = SentinelForge reasoning, not proof.</p>
+            <p className="text-[11px] text-muted">Evidence = observed by a scanner. Context = declared on the repository. Inferred = Commitly reasoning, not proof.</p>
           </CardContent></Card>
       </div>
     </>

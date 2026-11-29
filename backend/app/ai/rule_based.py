@@ -107,7 +107,7 @@ KB: dict[str, Knowledge] = {
         (r"\.innerHTML\s*=", ".textContent =")),
     "CWE-798": Knowledge(
         "Hardcoded secret",
-        "A credential-like value is committed in source at {loc}. Its value is masked in SentinelForge.",
+        "A credential-like value is committed in source at {loc}. Its value is masked in Commitly.",
         "Anyone with read access to the repository, its forks, CI logs or build artifacts obtains the credential. Removing it from the latest commit does not remove it from git history.",
         "An attacker scanning public or leaked repositories finds the key and uses it against the provider's API until it is revoked.",
         "1) Revoke/rotate the credential at the provider now. 2) Load it from an environment variable or secret manager. 3) Purge it from git history if the repository was ever shared.",
@@ -198,7 +198,7 @@ def analyze(f, repo) -> AnalysisOutput:
     if not k:
         return AnalysisOutput(
             explanation=f"{f.title} reported at {loc}.", why_it_matters=(f.description or "The scanner flagged this pattern as a security weakness.")[:1500],
-            exploitation_scenario="Depends on how the flagged code is reached; SentinelForge has no specific exploit model for this rule.",
+            exploitation_scenario="Depends on how the flagged code is reached; Commitly has no specific exploit model for this rule.",
             severity_justification=_sev_just(f), remediation="Follow the scanner's guidance and references for this rule.",
             secure_coding_recommendation="Review the rule documentation and apply the recommended pattern consistently.",
             confidence=conf, evidence=evidence, limitations=limitations + ["No specific knowledge-base entry for this rule."])
@@ -214,7 +214,7 @@ def _sev_just(f) -> str:
     s = f"Scanner severity: {f.severity}."
     if f.risk_score is not None:
         top = [x["factor"] for x in (f.risk_factors or []) if x.get("factor") and x.get("delta", 0) > 0][:4]
-        s += f" SentinelForge risk {f.risk_score}/100 ({f.risk_category}) driven by: {', '.join(top)}."
+        s += f" Commitly risk {f.risk_score}/100 ({f.risk_category}) driven by: {', '.join(top)}."
     return s
 
 
@@ -226,7 +226,7 @@ def _analyze_dependency(f, repo) -> AnalysisOutput:
         explanation=f"`{f.package_name}` {f.package_version} (declared in `{f.file_path}`) is affected by {f.cve}: {f.title.split(': ', 1)[-1]}",
         why_it_matters="Vulnerable dependencies run with your application's privileges; a published CVE gives attackers a documented starting point.",
         exploitation_scenario="Exploitation requires the application to use the vulnerable functionality of this package. "
-                              "SentinelForge did not analyze whether that code path is reachable.",
+                              "Commitly did not analyze whether that code path is reachable.",
         severity_justification=_sev_just(f), remediation=fix,
         secure_coding_recommendation="Pin dependencies with a lockfile, update regularly, and gate merges on known-vulnerable versions.",
         confidence=conf, evidence=[f"Trivy matched {f.package_name}@{f.package_version} to {f.cve} in `{f.file_path}`"]
@@ -257,7 +257,7 @@ def remediate(f, repo, source_line: str | None = None) -> tuple[RemediationOutpu
             diff = _diff(f.file_path, f.line, line, new)
             before, after = line.strip(), new.strip()
     conf, factors = _confidence(f, match, has_patch=bool(diff))
-    validation = ["Re-run SentinelForge scan and confirm the finding is resolved", "Run the project's test suite"]
+    validation = ["Re-run Commitly scan and confirm the finding is resolved", "Run the project's test suite"]
     if not diff:
         validation.insert(0, "Apply the change manually; the example is illustrative, not a patch for this exact code")
     return RemediationOutput(

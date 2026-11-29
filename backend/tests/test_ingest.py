@@ -51,7 +51,7 @@ def test_dependency_findings_keyed_by_cve_and_package(tmp_path):
 
 def test_semgrep_parser(tmp_path):
     raw = '{"results":[{"check_id":"rules.semgrep.python-sql-injection-format","path":"%s/db.py","start":{"line":1},"end":{"line":1},' \
-          '"extra":{"message":"SQLi","severity":"ERROR","metadata":{"cwe":["CWE-89: SQL Injection"],"sentinelforge_severity":"critical"}}}],"errors":[]}' % tmp_path
+          '"extra":{"message":"SQLi","severity":"ERROR","metadata":{"cwe":["CWE-89: SQL Injection"],"commitly_severity":"critical"}}}],"errors":[]}' % tmp_path
     f = SemgrepAdapter().parse(raw, tmp_path, tmp_path).findings[0]
     assert (f.rule_id, f.severity, f.cwe, f.file_path) == ("python-sql-injection-format", "critical", ["CWE-89"], "db.py")
 
@@ -63,7 +63,7 @@ def test_gitleaks_and_checkov_parsers(tmp_path):
                                 '"file_path":"/infra/main.tf","file_line_range":[14,22],"resource":"aws_security_group.web","severity":null}]}}]',
                                 tmp_path, tmp_path)
     f = ck.findings[0]
-    assert (f.severity, f.severity_source, f.file_path) == ("high", "sentinelforge_map", "infra/main.tf")
+    assert (f.severity, f.severity_source, f.file_path) == ("high", "commitly_map", "infra/main.tf")
 
 
 def test_redaction():

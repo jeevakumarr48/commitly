@@ -1,4 +1,4 @@
-"""Best-effort secret redaction for anything SentinelForge stores or logs."""
+"""Best-effort secret redaction for anything Commitly stores or logs."""
 import re
 
 _PATTERNS = [

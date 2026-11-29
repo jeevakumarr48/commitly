@@ -1,4 +1,4 @@
-# SentinelForge
+# Commitly
 
 AI-assisted Secure SDLC platform. It orchestrates open-source scanners and adds the intelligence layer on top:
 
@@ -29,7 +29,7 @@ Open http://localhost:3000 and click **Load sample repository (demo data)**, or 
 The five-minute demo script is in [docs/DEMO.md](docs/DEMO.md).
 
 ## Scanners (optional, free)
-SentinelForge runs whichever scanners are on `PATH`. Missing ones show as **unavailable** and are never faked.
+Commitly runs whichever scanners are on `PATH`. Missing ones show as **unavailable** and are never faked.
 See **Settings → Scanners** or `GET /api/scanners`.
 
 | Scanner | Purpose | Install |
@@ -48,7 +48,7 @@ All settings are `SF_*` environment variables. See `backend/.env.example`. `.env
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SF_DATABASE_URL` | `sqlite:///./sentinelforge.db` | Use `postgresql+psycopg://…` for Postgres (after `pip install psycopg[binary]`) |
+| `SF_DATABASE_URL` | `sqlite:///./commitly.db` | Use `postgresql+psycopg://…` for Postgres (after `pip install psycopg[binary]`) |
 | `SF_ENABLED_SCANNERS` | all five | Comma list to enable or disable adapters |
 | `SF_SCAN_TIMEOUT_SECONDS` | 300 | Per-scanner timeout |
 | `SF_MAX_CONCURRENT_SCANS` | 1 | Background worker pool size (laptop friendly) |

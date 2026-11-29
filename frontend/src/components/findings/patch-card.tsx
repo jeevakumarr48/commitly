@@ -43,7 +43,7 @@ export function PatchCard({ p, onChange }: { p: Patch; onChange: () => void }) {
         <div><p className="mb-1 font-semibold uppercase tracking-wider text-muted">Side effects</p>
           <ul className="list-disc space-y-1 pl-4">{p.side_effects?.map((r) => <li key={r}>{r}</li>)}</ul></div>
       </div>
-      <p className="text-[11px] text-muted">SentinelForge never applies, commits or merges patches. A suggestion is not safe just because it was generated; review and test it.</p>
+      <p className="text-[11px] text-muted">Commitly never applies, commits or merges patches. A suggestion is not safe just because it was generated; review and test it.</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={copy}><Copy />Copy</Button>
         <Button size="sm" variant="outline" asChild><a href={`${API_URL}/api/patches/${p.id}/download`}><Download />Download .patch</a></Button>

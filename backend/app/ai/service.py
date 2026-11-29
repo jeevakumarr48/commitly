@@ -14,7 +14,7 @@ from . import claude_provider, rule_based
 from .context import build_context, cache_key
 from .schemas import AnalysisOutput, RemediationOutput
 
-log = logging.getLogger("sentinelforge.ai")
+log = logging.getLogger("commitly.ai")
 
 
 def provider_status() -> dict:
@@ -91,7 +91,7 @@ def remediate(db: Session, f: Finding, actor: str, provider: str = "auto") -> Su
             log.info("Claude remediation fallback: %s", e)
     factors = {"evidence_quality": "snippet captured" if f.snippet else "no snippet",
                "rule_specificity": f.rule_id, "patch_completeness": "exact line diff" if diff else "illustrative example only",
-               "static_validation": "pending", "tests": "not run (SentinelForge never executes repository code)"}
+               "static_validation": "pending", "tests": "not run (Commitly never executes repository code)"}
     patch = SuggestedPatch(finding_id=f.id, provider=name, summary=out.summary, explanation=out.explanation, diff=diff,
                            before_code=out.before_code, after_code=out.after_code, side_effects=out.side_effects,
                            validation_requirements=out.validation_requirements, confidence=out.confidence,
