@@ -15,3 +15,10 @@ from app.main import app  # noqa: E402
 def client():
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture
+def sync_scans(monkeypatch):
+    """Run scans inline instead of in the background pool, so tests are deterministic."""
+    from app.engine import orchestrator
+    monkeypatch.setattr(orchestrator, "enqueue", orchestrator.run_scan_safely)

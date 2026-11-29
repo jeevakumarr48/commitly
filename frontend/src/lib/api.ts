@@ -78,3 +78,39 @@ export type Overview = {
   demo_data_present: boolean;
   demo_mode: boolean;
 };
+
+export type ScannerExecution = {
+  id: string;
+  scanner: string;
+  scanner_version: string | null;
+  status: "pending" | "running" | "succeeded" | "failed" | "unavailable" | "timeout" | "skipped";
+  duration_ms: number | null;
+  findings_count: number;
+  error: string | null;
+};
+
+export type Scan = {
+  id: string;
+  repository_id: string;
+  status: "queued" | "running" | "completed" | "partial" | "failed";
+  trigger: string;
+  commit_sha: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  error: string | null;
+  summary: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export type ScanDetail = Scan & { executions: ScannerExecution[] };
+
+export type ScannerInfo = {
+  name: string;
+  description: string;
+  enabled: boolean;
+  available: boolean;
+  version: string | null;
+  install_hint: string | null;
+};
+
+export const isActive = (s?: { status: string }) => !!s && (s.status === "queued" || s.status === "running");

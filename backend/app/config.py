@@ -20,6 +20,18 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-haiku-5-5"
     ai_max_context_chars: int = 6000
     demo_mode: bool = False
+    enabled_scanners: str = "semgrep,gitleaks,trivy,checkov,syft"
+    semgrep_config: str = ""  # empty = bundled offline rules; "auto" or "p/default" uses the Semgrep registry
+    trivy_offline: bool = False  # true = never download the vulnerability DB (use cached DB only)
+    # Optional explicit binary paths, e.g. SF_SCANNER_BIN_GITLEAKS=C:\tools\gitleaks.exe
+    scanner_bin_semgrep: str = ""
+    scanner_bin_gitleaks: str = ""
+    scanner_bin_trivy: str = ""
+    scanner_bin_checkov: str = ""
+    scanner_bin_syft: str = ""
+
+    def scanner_paths(self) -> dict[str, str]:
+        return {k.removeprefix("scanner_bin_"): v for k, v in self.model_dump().items() if k.startswith("scanner_bin_") and v}
 
     @property
     def cors_origin_list(self) -> list[str]:

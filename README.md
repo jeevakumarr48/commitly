@@ -2,7 +2,7 @@
 
 AI-assisted Secure SDLC platform: scan → normalize → correlate → risk-score → explain → remediate → policy → release decision → audit.
 
-> Status: **Phase 1 (foundation)**. See `docs/CHECKLIST.md` for what is implemented, simulated, or planned.
+> Status: **Phase 2 (repository + scanning)**. See `docs/CHECKLIST.md` for what is implemented, simulated, or planned.
 
 ## Quick start (Windows / macOS / Linux)
 
@@ -24,6 +24,28 @@ npm run dev
 ```
 
 Tests: `cd backend && python -m pytest -q`
+
+## Scanners (all optional, all free)
+SentinelForge runs whichever scanners it finds on `PATH` and marks the rest **unavailable**; it never invents results.
+Check what was detected under **Settings → Scanners** or `GET /api/scanners`.
+
+| Scanner | Purpose | Install |
+|---|---|---|
+| Semgrep | SAST | `pip install semgrep` (Windows native support is newer; use WSL if it fails) |
+| Checkov | IaC | `pip install checkov` |
+| Gitleaks | Secrets | Release binary from github.com/gitleaks/gitleaks/releases |
+| Trivy | Dependencies (SCA) | Release binary from github.com/aquasecurity/trivy/releases (downloads its vuln DB on first run) |
+| Syft | SBOM | Release binary from github.com/anchore/syft/releases |
+
+A binary that is not on `PATH` can be pointed to with `SF_SCANNER_BIN_<NAME>`, e.g. `SF_SCANNER_BIN_GITLEAKS=C:\tools\gitleaks.exe`.
+Semgrep uses the bundled offline ruleset in `backend/rules/semgrep` (no account or network needed); set `SF_SEMGREP_CONFIG=auto` for the full registry.
+
+**Isolation:** uploads are size-capped and extracted with path-traversal, symlink and zip-bomb protection. Git clones are shallow with hooks,
+submodules and LFS disabled. Scanners run as argument arrays (no shell), with timeouts and a minimal environment. Repository code is never executed.
+Identical sources are not rescanned (content hash); use **Full rescan** to force.
+
+## Demo sample
+`samples/vulnerable-shop` is an intentionally insecure app with planted, **fake** credentials. Zip it and upload it on the Repositories page.
 
 ## Layout
 ```

@@ -57,3 +57,34 @@ class AuditLogOut(ORM):
     entity_id: str | None
     repository_id: str | None
     details: dict | None
+
+
+class ScanCreate(BaseModel):
+    force: bool = False  # rescan even if the source is unchanged
+
+
+class ScannerExecutionOut(ORM):
+    id: str
+    scanner: str
+    scanner_version: str | None
+    status: str
+    duration_ms: int | None
+    findings_count: int
+    error: str | None
+
+
+class ScanOut(ORM):
+    id: str
+    repository_id: str
+    status: str
+    trigger: str
+    commit_sha: str | None
+    started_at: datetime | None
+    finished_at: datetime | None
+    error: str | None
+    summary: dict | None
+    created_at: datetime
+
+
+class ScanDetail(ScanOut):
+    executions: list[ScannerExecutionOut]

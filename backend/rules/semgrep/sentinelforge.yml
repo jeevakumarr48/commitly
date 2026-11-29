@@ -1,0 +1,107 @@
+# SentinelForge bundled offline Semgrep rules (no registry access needed).
+# Set SF_SEMGREP_CONFIG=auto to use the full Semgrep registry instead when online.
+rules:
+  - id: python-sql-injection-format
+    languages: [python]
+    severity: ERROR
+    message: SQL query built with string formatting or concatenation and passed to execute(). Use parameterized queries.
+    metadata: {cwe: ["CWE-89: SQL Injection"], owasp: "A03:2021", confidence: HIGH, sentinelforge_severity: critical}
+    pattern-either:
+      - pattern: $C.execute(f"...", ...)
+      - pattern: $C.execute("..." % $X, ...)
+      - pattern: $C.execute("..." + $X, ...)
+      - pattern: $C.execute("...".format(...), ...)
+      - patterns:
+          - pattern-inside: |
+              $Q = f"..."
+              ...
+          - pattern: $C.execute($Q, ...)
+  - id: python-command-injection-shell-true
+    languages: [python]
+    severity: ERROR
+    message: subprocess called with shell=True. User-controlled input leads to command injection. Pass an argument list without shell=True.
+    metadata: {cwe: ["CWE-78: OS Command Injection"], owasp: "A03:2021", confidence: MEDIUM, sentinelforge_severity: high}
+    pattern-either:
+      - pattern: subprocess.$F(..., shell=True, ...)
+      - pattern: os.system($X)
+      - pattern: os.popen($X)
+  - id: python-eval-exec
+    languages: [python]
+    severity: ERROR
+    message: eval()/exec() on dynamic input allows arbitrary code execution.
+    metadata: {cwe: ["CWE-95: Eval Injection"], owasp: "A03:2021", confidence: MEDIUM, sentinelforge_severity: high}
+    pattern-either:
+      - pattern: eval($X)
+      - pattern: exec($X)
+  - id: python-insecure-deserialization
+    languages: [python]
+    severity: ERROR
+    message: Deserializing untrusted data with pickle or yaml.load can execute arbitrary code. Use json or yaml.safe_load.
+    metadata: {cwe: ["CWE-502: Deserialization of Untrusted Data"], owasp: "A08:2021", confidence: HIGH, sentinelforge_severity: high}
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: yaml.load($X)
+      - pattern: yaml.load($X, Loader=yaml.Loader)
+  - id: python-weak-hash
+    languages: [python]
+    severity: WARNING
+    message: MD5/SHA1 are not collision resistant. Use SHA-256 or a password hash (bcrypt/argon2) for credentials.
+    metadata: {cwe: ["CWE-327: Use of a Broken or Risky Cryptographic Algorithm"], owasp: "A02:2021", confidence: HIGH}
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+  - id: python-tls-verify-disabled
+    languages: [python]
+    severity: WARNING
+    message: TLS certificate verification disabled; enables man-in-the-middle attacks.
+    metadata: {cwe: ["CWE-295: Improper Certificate Validation"], owasp: "A07:2021", confidence: HIGH}
+    pattern: requests.$M(..., verify=False, ...)
+  - id: python-flask-debug
+    languages: [python]
+    severity: WARNING
+    message: Flask debug mode exposes the interactive debugger (remote code execution) if reachable.
+    metadata: {cwe: ["CWE-489: Active Debug Code"], owasp: "A05:2021", confidence: HIGH}
+    pattern: $APP.run(..., debug=True, ...)
+  - id: python-hardcoded-password
+    languages: [python]
+    severity: WARNING
+    message: Hardcoded credential assigned to a variable. Load it from the environment or a secret manager.
+    metadata: {cwe: ["CWE-798: Use of Hard-coded Credentials"], owasp: "A07:2021", confidence: LOW, category: secret}
+    patterns:
+      - pattern: $NAME = "$VAL"
+      - metavariable-regex: {metavariable: $NAME, regex: '(?i).*(password|passwd|secret|api_?key|token).*'}
+      - metavariable-regex: {metavariable: $VAL, regex: '.{6,}'}
+  - id: js-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: eval()/new Function() on dynamic input allows arbitrary code execution.
+    metadata: {cwe: ["CWE-95: Eval Injection"], owasp: "A03:2021", confidence: MEDIUM, sentinelforge_severity: high}
+    pattern-either:
+      - pattern: eval($X)
+      - pattern: new Function(...)
+  - id: js-child-process-exec
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: child_process.exec runs through a shell; interpolated input causes command injection. Use execFile with an argument array.
+    metadata: {cwe: ["CWE-78: OS Command Injection"], owasp: "A03:2021", confidence: MEDIUM, sentinelforge_severity: high}
+    pattern-either:
+      - pattern: require('child_process').exec(...)
+      - pattern: $CP.exec(`...${$X}...`, ...)
+      - pattern: exec(`...${$X}...`, ...)
+  - id: js-sql-injection-template
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: SQL built with template literal interpolation. Use parameterized queries.
+    metadata: {cwe: ["CWE-89: SQL Injection"], owasp: "A03:2021", confidence: MEDIUM, sentinelforge_severity: critical}
+    pattern-either:
+      - pattern: $DB.query(`...${$X}...`, ...)
+      - pattern: $DB.execute(`...${$X}...`, ...)
+  - id: js-xss-innerhtml
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Assigning dynamic content to innerHTML enables cross-site scripting. Use textContent or sanitize.
+    metadata: {cwe: ["CWE-79: Cross-site Scripting"], owasp: "A03:2021", confidence: MEDIUM}
+    pattern-either:
+      - pattern: $EL.innerHTML = $X
+      - pattern: document.write($X)

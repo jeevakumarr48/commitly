@@ -1,6 +1,7 @@
 "use client";
 import useSWR from "swr";
-import { API_URL, fetcher } from "@/lib/api";
+import { API_URL, fetcher, type ScannerInfo } from "@/lib/api";
+import { Table, TD, TH, THead, TR } from "@/components/ui/table";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +11,7 @@ type Health = { status: string; app: string; ai_provider: string };
 
 export default function SettingsPage() {
   const { data, error, isLoading } = useSWR<Health>("/api/health", fetcher);
+  const { data: scanners } = useSWR<ScannerInfo[]>("/api/scanners", fetcher);
   return (
     <>
       <PageHeader title="Settings" subtitle="Runtime configuration. Secrets are set via backend environment variables and are never sent to the browser." />
@@ -21,6 +23,21 @@ export default function SettingsPage() {
           <p className="flex justify-between"><span className="text-muted">Status</span><Badge tone="ready">{data.status}</Badge></p>
           <p className="flex justify-between"><span className="text-muted">AI provider</span><Badge>{data.ai_provider}</Badge></p>
           <p className="text-xs text-muted">Set <code>SF_ANTHROPIC_API_KEY</code> in <code>backend/.env</code> to enable the Claude provider. Without it, the deterministic rule-based analyst is used.</p>
+        </CardContent></Card>
+      )}
+      {scanners && (
+        <Card className="mt-6"><CardHeader><CardTitle>Scanners</CardTitle></CardHeader><CardContent>
+          <p className="mb-3 text-xs text-muted">Detected on the backend host. Unavailable scanners are skipped and reported as such; SentinelForge never invents their results.
+            Enable or disable with <code>SF_ENABLED_SCANNERS</code>.</p>
+          <Table>
+            <THead><TR><TH>Scanner</TH><TH>Purpose</TH><TH>Status</TH><TH>Version / install</TH></TR></THead>
+            <tbody>{scanners.map((s) => (
+              <TR key={s.name}>
+                <TD className="font-medium">{s.name}</TD><TD className="text-xs text-muted">{s.description}</TD>
+                <TD><Badge tone={!s.enabled ? "neutral" : s.available ? "ready" : "warnings"}>{!s.enabled ? "disabled" : s.available ? "available" : "not installed"}</Badge></TD>
+                <TD className="text-xs text-muted">{s.version ?? s.install_hint}</TD>
+              </TR>))}</tbody>
+          </Table>
         </CardContent></Card>
       )}
     </>

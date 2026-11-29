@@ -21,7 +21,7 @@ export function SeverityBar({ data }: { data: Record<Severity, number> }) {
             contentStyle={{ background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 6, fontSize: 12, color: "var(--foreground)" }}
             labelStyle={{ color: "var(--foreground)", textTransform: "capitalize" }} itemStyle={{ color: "var(--foreground)" }}
             formatter={(v) => [v, "Open findings"]} />
-          <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={44}>
+          <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={44} isAnimationActive={false}>
             {rows.map((r) => <Cell key={r.severity} fill={COLOR[r.severity]} />)}
           </Bar>
         </BarChart>

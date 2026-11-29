@@ -10,17 +10,22 @@ Legend: [x] implemented and verified · [~] partial · [ ] not started
 - [x] Audit log search, pagination, CSV/JSON export
 - [x] Next.js shell: 9-section nav, overview, repositories, repo detail, audit, settings
 - [x] Unbuilt modules show an explicit "not implemented yet" screen (no fake data)
-- [x] Backend tests: 4 passing · frontend typecheck, lint, production build passing
+- [x] Backend tests passing · frontend typecheck, lint, production build passing
 
 ## Phase 2 — Repository & scanning
-- [ ] Secure ZIP upload (size limits, path traversal, symlink rejection)
-- [ ] Shallow git clone for GitHub repos (no hooks, no script execution)
-- [ ] Scanner adapters: Semgrep, Gitleaks, Trivy, Checkov, Syft (availability detection)
-- [ ] Bounded background orchestrator with timeouts, per-scanner failure isolation
-- [ ] Raw result storage with secret redaction
+- [x] Secure ZIP upload (size caps, traversal/absolute-path rejection, symlink skip, zip-bomb streaming cap) — tested
+- [~] Shallow git clone for GitHub repos (hooks/submodules/LFS off) — implemented, not yet tested against a live repo
+- [x] Scanner adapters: Semgrep, Gitleaks, Trivy, Checkov, Syft with availability detection — all 5 verified on the sample repo
+- [x] Bounded background orchestrator (thread pool, per-scanner timeout, failure isolation, restart recovery)
+- [x] Raw result storage (redacted, 2 MB cap) + "Raw output" viewer
+- [x] Normalized schema + fingerprints; cross-scanner merge (Gitleaks+Semgrep same line → 1 finding) — tested
+- [x] Auto-resolve on rescan only when the reporting scanner succeeded; reopen on regression — tested
+- [x] Incremental: unchanged source reuses previous results; Full rescan forces
+- [x] UI: Upload ZIP, Upload new version, Run scan / Full rescan, live status polling, scan history, Settings → Scanners
+- Verified: 23 backend tests pass (E2E upload → scan → fix → rescan with real scanners); live run on sample: 69 raw → 67 unique
 
 ## Phase 3 — Intelligence
-- [ ] Normalization, fingerprint dedup, explainable risk scoring
+- [ ] Findings API + UI, explainable risk scoring
 - [ ] AI provider abstraction: rule-based (default), Claude (optional)
 
 ## Phase 4–8

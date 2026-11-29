@@ -13,10 +13,13 @@ import { Input } from "@/components/ui/input";
 import { Empty, ErrorState, Loading } from "@/components/ui/states";
 import { Table, TD, TH, THead, TR } from "@/components/ui/table";
 import { AddRepoDialog } from "./add-repo-dialog";
+import { UploadZipDialog } from "@/components/upload-zip-dialog";
+import { useRouter } from "next/navigation";
 
 const PAGE_SIZE = 20;
 
 export default function RepositoriesPage() {
+  const router = useRouter();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const key = `/api/repositories?page=${page}&page_size=${PAGE_SIZE}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
@@ -25,7 +28,7 @@ export default function RepositoriesPage() {
 
   return (
     <>
-      <PageHeader title="Repositories" subtitle="Registered sources and their current security posture." actions={<AddRepoDialog onCreated={() => mutate()} />} />
+      <PageHeader title="Repositories" subtitle="Registered sources and their current security posture." actions={<><UploadZipDialog onDone={(r) => router.push(`/repositories/${r.id}`)} /><AddRepoDialog onCreated={() => mutate()} /></>} />
       <Card>
         <div className="flex items-center gap-2 border-b border-border p-3">
           <Search className="size-4 text-muted" />
@@ -33,7 +36,7 @@ export default function RepositoriesPage() {
         </div>
         {error && <div className="p-4"><ErrorState error={error} onRetry={() => mutate()} /></div>}
         {isLoading && <Loading />}
-        {data && data.items.length === 0 && <Empty title={q ? "No matches" : "No repositories registered"} hint="Register a GitHub repository to get started." />}
+        {data && data.items.length === 0 && <Empty title={q ? "No matches" : "No repositories registered"} hint="Upload a ZIP archive or register a GitHub repository to get started." />}
         {data && data.items.length > 0 && (
           <Table>
             <THead><TR><TH>Name</TH><TH>Source</TH><TH>Criticality</TH><TH>Score</TH><TH>Release</TH><TH>Last scan</TH></TR></THead>

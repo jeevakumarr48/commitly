@@ -39,7 +39,7 @@ export function AddRepoDialog({ onCreated }: { onCreated: () => void }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><Button size="sm"><Plus />Register GitHub repo</Button></DialogTrigger>
-      <DialogContent title="Register a GitHub repository" description="Public repositories are cloned shallowly at scan time. ZIP upload arrives in Phase 2.">
+      <DialogContent title="Register a GitHub repository" description="Public repositories are cloned shallowly at scan time. Requires git on the SentinelForge host.">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
           <div className="space-y-1"><Label>Name</Label><Input {...register("name")} placeholder="payments-api" />
             {errors.name && <p className="text-xs text-sev-critical">{errors.name.message}</p>}</div>
