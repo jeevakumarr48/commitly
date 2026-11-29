@@ -129,6 +129,26 @@ IAC_SEVERITY_MAP = {
 }
 
 
+class TrivyImageAdapter(ScannerAdapter):
+    """Container image scanning. Runs only for explicit container-scan jobs, never by default."""
+    name, binary = "trivy-image", "trivy"
+    description = "Container image vulnerabilities (OS + language packages)"
+    install_hint = TrivyAdapter.install_hint
+
+    def __init__(self, binary_path=None, image: str = ""):
+        super().__init__(binary_path)
+        self.image = image
+
+    def command(self, exe, src, out_dir):
+        cmd = [exe, "image", "--scanners", "vuln", "--format", "json", "--output", str(self.output_file(out_dir)), "--quiet", "--timeout", "8m"]
+        if get_settings().trivy_offline:
+            cmd += ["--skip-db-update", "--offline-scan"]
+        return [*cmd, "--", self.image]
+
+    def parse(self, raw, src, out_dir):
+        return parse_trivy(load_json(raw), None, self.name, category="container")
+
+
 class CheckovAdapter(ScannerAdapter):
     name, binary = "checkov", "checkov"
     description = "Infrastructure-as-code misconfigurations (Terraform, K8s, Dockerfile, CloudFormation)"

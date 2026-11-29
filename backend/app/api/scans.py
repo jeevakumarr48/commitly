@@ -21,13 +21,14 @@ router = APIRouter(tags=["scans"])
 ACTIVE = ("queued", "running")
 
 
-def _start_scan(db: Session, repo: Repository, actor: str, force: bool = False, trigger: str = "manual") -> ScanJob:
+def _start_scan(db: Session, repo: Repository, actor: str, force: bool = False, trigger: str = "manual",
+                extra: dict | None = None) -> ScanJob:
     if db.scalar(select(ScanJob).where(ScanJob.repository_id == repo.id, ScanJob.status.in_(ACTIVE))):
         raise HTTPException(status.HTTP_409_CONFLICT, "A scan is already queued or running for this repository")
-    scan = ScanJob(repository_id=repo.id, trigger=trigger, summary={"force": force})
+    scan = ScanJob(repository_id=repo.id, trigger=trigger, summary={"force": force, **(extra or {})})
     db.add(scan)
     db.flush()
-    audit.record(db, "scan.queued", "scan", scan.id, repository_id=repo.id, actor=actor, details={"force": force})
+    audit.record(db, "scan.queued", "scan", scan.id, repository_id=repo.id, actor=actor, details={"force": force, **(extra or {})})
     db.commit()
     orchestrator.enqueue(scan.id)
     return scan

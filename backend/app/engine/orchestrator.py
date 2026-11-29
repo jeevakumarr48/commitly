@@ -14,6 +14,7 @@ from ..config import get_settings
 from ..database import SessionLocal
 from ..models import Dependency, Repository, SBOMComponent, ScanJob, ScannerExecution, ScannerResult, utcnow
 from ..scanners import get_adapters
+from ..scanners.adapters import TrivyImageAdapter
 from ..scanners.base import NormalizedFinding
 from ..workspace import WorkspaceError, content_hash, git_clone, repo_workspace
 from . import ingest
@@ -65,6 +66,11 @@ def run_scan(scan_id: str, force: bool = False) -> None:
         scan.status, scan.started_at = "running", utcnow()
         audit.record(db, "scan.started", "scan", scan.id, repository_id=repo.id)
         db.commit()
+
+        image = (scan.summary or {}).get("image")
+        if image:
+            _run_image_scan(db, repo, scan, image, settings.scan_timeout_seconds * 2)
+            return
 
         # 1. Prepare an isolated workspace
         try:
@@ -128,6 +134,29 @@ def run_scan(scan_id: str, force: bool = False) -> None:
         audit.record(db, f"scan.{scan.status}", "scan", scan.id, repository_id=repo.id,
                      details={k: v for k, v in scan.summary.items() if k != "artifacts"})
         db.commit()
+
+
+def _run_image_scan(db: Session, repo: Repository, scan: ScanJob, image: str, timeout: int) -> None:
+    adapter = TrivyImageAdapter(get_settings().scanner_paths().get("trivy"), image=image)
+    ex = ScannerExecution(scan_id=scan.id, scanner=adapter.name, status="running")
+    db.add(ex)
+    db.commit()
+    out = adapter.run(Path("."), artifacts_dir(scan.id) / "trivy-image", timeout)
+    ex.status, ex.scanner_version, ex.duration_ms, ex.error = out.status, out.version, out.duration_ms, out.error
+    stats = {}
+    if out.status == "succeeded":
+        ex.findings_count = len(out.result.findings)
+        ex.result = ScannerResult(raw_output=out.raw, truncated=out.truncated)
+        for nf in out.result.findings:
+            nf.file_path = f"image:{image}"  # findings are keyed to the image, not to source files
+        stats = ingest.persist(db, repo, scan, Path("."), out.result.findings, {adapter.name})
+    scan.status = "completed" if out.status == "succeeded" else "failed"
+    scan.error = None if out.status == "succeeded" else out.error
+    scan.summary = {**stats, "image": image, "scanners_succeeded": [adapter.name] if out.status == "succeeded" else []}
+    scan.finished_at = utcnow()
+    _post_process(db, repo, scan)
+    audit.record(db, f"scan.{scan.status}", "scan", scan.id, repository_id=repo.id, details={"image": image, **stats})
+    db.commit()
 
 
 def _prepare_source(db: Session, repo: Repository, scan: ScanJob) -> Path:

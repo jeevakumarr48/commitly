@@ -5,10 +5,11 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api import audit_logs, dashboard, repositories, scans
+from .api import audit_logs, dashboard, findings, policies, repositories, scans, supply_chain
 from .config import get_settings
 from .database import SessionLocal, init_db
 from .engine.orchestrator import recover_interrupted
+from .engine.policy import seed_default_policies
 
 log = logging.getLogger("sentinelforge")
 settings = get_settings()
@@ -20,6 +21,7 @@ async def lifespan(_: FastAPI):
     init_db()
     with SessionLocal() as db:
         recover_interrupted(db)
+        seed_default_policies(db)
     yield
 
 
@@ -38,8 +40,9 @@ async def unhandled(request: Request, exc: Exception):
 
 @app.get("/api/health", tags=["system"])
 def health():
-    return {"status": "ok", "app": settings.app_name, "ai_provider": "claude" if settings.anthropic_api_key else "rule_based"}
+    from .ai.service import provider_status
+    return {"status": "ok", "app": settings.app_name, "ai_provider": provider_status()["active"]}
 
 
-for r in (scans.router, repositories.router, dashboard.router, audit_logs.router):
+for r in (policies.router, supply_chain.router, findings.router, scans.router, repositories.router, dashboard.router, audit_logs.router):
     app.include_router(r)

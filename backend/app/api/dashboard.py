@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
-from ..models import AuditLog, Finding, Repository, ScanJob, ScannerExecution
+from ..models import AuditLog, Finding, ReleaseEvaluation, Repository, ScanJob, ScannerExecution
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
@@ -39,6 +39,11 @@ def overview(db: Session = Depends(get_db)):
     release = dict(db.execute(select(Repository.release_status, func.count())
                               .where(Repository.release_status.is_not(None)).group_by(Repository.release_status)).all())
 
+    latest_eval = {}
+    for ev in db.scalars(select(ReleaseEvaluation).where(ReleaseEvaluation.is_simulation.is_(False))
+                         .order_by(ReleaseEvaluation.created_at.desc()).limit(500)):
+        latest_eval.setdefault(ev.repository_id, ev.readiness_score)
+
     last_scan = db.scalar(select(ScanJob).order_by(ScanJob.created_at.desc()).limit(1))
     scanner_status = []
     if last_scan:
@@ -60,6 +65,7 @@ def overview(db: Session = Depends(get_db)):
         "mean_time_to_remediate_hours": mttr_hours,
         "average_security_score": round(sum(scores) / len(scores), 1) if scores else None,
         "release_status_counts": release,
+        "average_readiness_score": round(sum(latest_eval.values()) / len(latest_eval), 1) if latest_eval else None,
         "last_scan": {"id": last_scan.id, "status": last_scan.status, "repository_id": last_scan.repository_id,
                       "created_at": last_scan.created_at} if last_scan else None,
         "scanner_status": scanner_status,

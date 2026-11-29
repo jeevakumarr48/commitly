@@ -17,9 +17,11 @@ class Settings(BaseSettings):
     scan_timeout_seconds: int = 300
     max_concurrent_scans: int = 1
     anthropic_api_key: str = ""
-    anthropic_model: str = "claude-haiku-5-5"
+    anthropic_model: str = "claude-opus-5-5"
+    anthropic_effort: str = "low"  # low keeps cost down; raise for deeper analysis
     ai_max_context_chars: int = 6000
     demo_mode: bool = False
+    risk_weights: str = ""  # JSON overrides for engine.risk.DEFAULT_WEIGHTS
     enabled_scanners: str = "semgrep,gitleaks,trivy,checkov,syft"
     semgrep_config: str = ""  # empty = bundled offline rules; "auto" or "p/default" uses the Semgrep registry
     trivy_offline: bool = False  # true = never download the vulnerability DB (use cached DB only)

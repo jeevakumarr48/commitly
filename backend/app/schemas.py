@@ -88,3 +88,150 @@ class ScanOut(ORM):
 
 class ScanDetail(ScanOut):
     executions: list[ScannerExecutionOut]
+
+
+class FindingOut(ORM):
+    id: str
+    repository_id: str
+    scanners: list
+    rule_id: str
+    category: str
+    severity: str
+    title: str
+    file_path: str | None
+    line: int | None
+    cwe: list | None
+    cve: str | None
+    package_name: str | None
+    package_version: str | None
+    fixed_version: str | None
+    status: str
+    risk_score: float | None
+    risk_category: str | None
+    occurrences: int
+    first_seen_at: datetime
+    last_seen_at: datetime
+    resolved_at: datetime | None
+    is_demo: bool
+
+
+class AIAnalysisOut(ORM):
+    id: str
+    provider: str
+    model: str | None
+    output: dict
+    confidence: float
+    created_at: datetime
+
+
+class PatchValidationOut(ORM):
+    check: str
+    result: str
+    details: str | None
+
+
+class SuggestedPatchOut(ORM):
+    id: str
+    finding_id: str
+    provider: str
+    summary: str
+    explanation: str | None
+    diff: str | None
+    before_code: str | None
+    after_code: str | None
+    side_effects: list | None
+    validation_requirements: list | None
+    confidence: float
+    confidence_factors: dict | None
+    approval_status: str
+    created_at: datetime
+    validations: list[PatchValidationOut] = []
+
+
+class FindingDetail(FindingOut):
+    description: str | None
+    snippet: str | None
+    end_line: int | None
+    risk_factors: list | None
+    first_scan_id: str | None
+    last_scan_id: str | None
+    priority: dict | None = None
+    analyses: list[AIAnalysisOut] = []
+    patches: list[SuggestedPatchOut] = []
+
+
+class FindingUpdate(BaseModel):
+    status: Literal["open", "resolved", "accepted", "false_positive"]
+    reason: str = Field(default="", max_length=500)
+
+
+class AIRequest(BaseModel):
+    provider: Literal["auto", "rule_based", "claude"] = "auto"
+
+
+class PatchDecision(BaseModel):
+    decision: Literal["approved", "rejected"]
+
+
+RuleType = Literal["max_findings", "max_risk", "no_secrets", "require_sbom", "require_scan_complete", "required_scanners", "prohibited_licenses"]
+Action = Literal["block", "warn", "require_approval"]
+
+
+class PolicyIn(BaseModel):
+    key: str = Field(min_length=2, max_length=80, pattern=r"^[a-z0-9][a-z0-9\-]*$")
+    name: str = Field(min_length=2, max_length=200)
+    description: str | None = Field(default=None, max_length=1000)
+    rule_type: RuleType
+    params: dict = Field(default_factory=dict)
+    action: Action = "block"
+    enabled: bool = True
+
+
+class PolicyUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    description: str | None = Field(default=None, max_length=1000)
+    params: dict | None = None
+    action: Action | None = None
+    enabled: bool | None = None
+
+
+class PolicyOut(ORM):
+    id: str
+    key: str
+    name: str
+    description: str | None
+    rule_type: str
+    params: dict
+    action: str
+    enabled: bool
+    version: int
+    updated_at: datetime
+
+
+class SimulateRequest(BaseModel):
+    repository_id: str
+    params: dict | None = None  # try different parameters without saving
+    action: Action | None = None
+
+
+class PolicyDecisionOut(ORM):
+    policy_id: str | None
+    policy_key: str
+    policy_version: int
+    result: str
+    reason: str
+    evidence: dict
+    finding_ids: list
+    created_at: datetime
+
+
+class ReleaseEvaluationOut(ORM):
+    id: str
+    repository_id: str
+    scan_id: str | None
+    status: str
+    readiness_score: float
+    reasons: list
+    is_simulation: bool
+    created_at: datetime
+    decisions: list[PolicyDecisionOut] = []
