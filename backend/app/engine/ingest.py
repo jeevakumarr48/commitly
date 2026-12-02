@@ -103,6 +103,7 @@ def correlate(repo_id: str, src: Path, findings: list[NormalizedFinding]) -> dic
 
 def persist(db: Session, repo: Repository, scan: ScanJob, src: Path, findings: list[NormalizedFinding],
             succeeded_scanners: set[str]) -> dict:
+    db.info["pending_vulns"] = {}
     groups = correlate(repo.id, src, findings)
     existing = {f.fingerprint: f for f in db.scalars(select(Finding).where(Finding.repository_id == repo.id))}
     now = utcnow()
@@ -156,10 +157,13 @@ def persist(db: Session, repo: Repository, scan: ScanJob, src: Path, findings: l
 
 
 def _vuln(db: Session, f: NormalizedFinding) -> Vulnerability:
-    v = db.scalar(select(Vulnerability).where(Vulnerability.identifier == f.cve))
+    # The same CVE can appear in several packages in one scan, and the session may not have flushed yet.
+    pending = db.info.setdefault("pending_vulns", {})
+    v = pending.get(f.cve) or db.scalar(select(Vulnerability).where(Vulnerability.identifier == f.cve))
     if v is None:
         v = Vulnerability(identifier=f.cve)
         db.add(v)
+    pending[f.cve] = v
     v.title = f.title[:500]
     v.severity = f.severity
     v.cvss_score = f.extra.get("cvss")

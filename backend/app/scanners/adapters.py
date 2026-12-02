@@ -15,6 +15,9 @@ class SemgrepAdapter(ScannerAdapter):
     description = "SAST: code-level vulnerability patterns"
     install_hint = "Install with: pip install semgrep (Linux/macOS/WSL)."
 
+    def version_args(self):
+        return ["--version", "--disable-version-check"]  # without the flag Semgrep phones home and can stall ~30s
+
     def command(self, exe, src, out_dir):
         config = get_settings().semgrep_config or str(RULES_DIR / "semgrep")
         cmd = [exe, "scan", "--config", config, "--json", "--output", str(self.output_file(out_dir)),

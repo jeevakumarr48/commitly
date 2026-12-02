@@ -69,3 +69,23 @@ def test_gitleaks_and_checkov_parsers(tmp_path):
 def test_redaction():
     assert "ghp_" not in redact("token ghp_" + "a" * 36)
     assert redact('password = "hunter2hunter2"') == 'password = "[REDACTED]"'
+
+
+def test_same_cve_in_two_packages_in_one_scan(client, sync_scans):
+    """Regression: pygoat has one CVE reported for two packages; ingest crashed on the unique identifier."""
+    import io, zipfile
+    from app.database import SessionLocal
+    from app.engine import ingest
+    from app.models import Repository, ScanJob
+    from app.scanners.base import NormalizedFinding
+    from pathlib import Path
+    with SessionLocal() as db:
+        repo = Repository(name="dup-cve", source_type="zip")
+        db.add(repo); db.flush()
+        scan = ScanJob(repository_id=repo.id, trigger="manual")
+        db.add(scan); db.flush()
+        mk = lambda pkg: NormalizedFinding(scanner="trivy", rule_id=f"CVE-2099-0001:{pkg}", title="t", severity="high", category="dependency",
+                                           file_path="requirements.txt", cve="CVE-2099-0001", package_name=pkg, package_version="1.0")
+        stats = ingest.persist(db, repo, scan, Path("."), [mk("a"), mk("b")], {"trivy"})
+        db.commit()
+        assert stats["unique_findings"] == 2
