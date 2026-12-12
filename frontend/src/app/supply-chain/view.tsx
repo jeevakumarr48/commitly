@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { Container, Download, Search } from "lucide-react";
-import { API_URL, api, fetcher, type Page, type Repository } from "@/lib/api";
+import { api, download, fetcher, type Page, type Repository } from "@/lib/api";
 import { PageHeader } from "@/components/page-header";
 import { RepoSelect } from "@/components/repo-select";
 import { Stat } from "@/components/stat";
@@ -53,10 +53,10 @@ export function SupplyChain() {
             <Stat label="SBOM components" value={data.sbom_available ? data.components.length : "—"} hint={data.sbom_available ? "Syft" : "Syft not run / not installed"} />
             <Card className="p-4"><p className="text-[11px] font-medium uppercase tracking-wider text-muted">SBOM export</p>
               <div className="mt-3 flex gap-2">
-                <Button size="sm" variant="outline" disabled={!data.exports.cyclonedx} asChild={data.exports.cyclonedx}>
-                  {data.exports.cyclonedx ? <a href={`${API_URL}/api/sbom/${repoId}/export?format=cyclonedx`}><Download />CycloneDX</a> : <span>CycloneDX</span>}</Button>
-                <Button size="sm" variant="outline" disabled={!data.exports.spdx} asChild={data.exports.spdx}>
-                  {data.exports.spdx ? <a href={`${API_URL}/api/sbom/${repoId}/export?format=spdx`}><Download />SPDX</a> : <span>SPDX</span>}</Button>
+                <Button size="sm" variant="outline" disabled={!data.exports.cyclonedx}
+                  onClick={() => download(`/api/sbom/${repoId}/export?format=cyclonedx`).catch((e) => toast.error(e.message))}><Download />CycloneDX</Button>
+                <Button size="sm" variant="outline" disabled={!data.exports.spdx}
+                  onClick={() => download(`/api/sbom/${repoId}/export?format=spdx`).catch((e) => toast.error(e.message))}><Download />SPDX</Button>
               </div></Card>
           </div>
 

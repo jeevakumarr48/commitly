@@ -8,6 +8,7 @@ import { api, fetcher, type Overview, type Repository } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { Stat } from "@/components/stat";
+import { LiveActivity, LiveIndicator } from "@/components/live-activity";
 import { SeverityBar } from "@/components/charts/severity-bar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +19,7 @@ const dash = (v: number | null | undefined, suffix = "") => (v === null || v ===
 
 export default function OverviewPage() {
   const router = useRouter();
-  const { data, error, isLoading, mutate } = useSWR<Overview>("/api/dashboard/overview", fetcher, { refreshInterval: 15000 });
+  const { data, error, isLoading, mutate } = useSWR<Overview>("/api/dashboard/overview", fetcher, { refreshInterval: 60000 });
   const loadSample = async () => {
     try {
       const repo = await api<Repository>("/api/demo/sample-repository", { method: "POST" });
@@ -30,7 +31,7 @@ export default function OverviewPage() {
   return (
     <>
       <PageHeader title="Security Overview" subtitle="Live posture across all monitored repositories."
-        actions={data?.demo_data_present && <Badge tone="demo"><FlaskConical className="size-3" />Includes sample data</Badge>} />
+        actions={<div className="flex items-center gap-3"><LiveIndicator />{data?.demo_data_present && <Badge tone="demo"><FlaskConical className="size-3" />Includes sample data</Badge>}</div>} />
       {error && <ErrorState error={error} onRetry={() => mutate()} />}
       {isLoading && <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-24" />)}</div>}
       {data && (
@@ -67,13 +68,15 @@ export default function OverviewPage() {
                   {data.scanner_status.length === 0 ? <p className="text-sm text-muted">No scanner executions recorded.</p> : (
                     <ul className="space-y-2 text-sm">{data.scanner_status.map((s) => (
                       <li key={s.scanner} className="flex items-center justify-between"><span>{s.scanner}</span>
-                        <span className="flex items-center gap-2 text-xs text-muted">{s.findings} findings <Badge tone={s.status === "succeeded" ? "ready" : s.status === "unavailable" ? "neutral" : "warnings"}>{s.status}</Badge></span></li>))}
+                        <span className="flex items-center gap-2 text-xs text-muted">{s.findings} {s.scanner === "syft" ? "components" : "findings"} <Badge tone={s.status === "succeeded" ? "ready" : s.status === "unavailable" ? "neutral" : "warnings"}>{s.status}</Badge></span></li>))}
                     </ul>)}
                 </CardContent>
               </Card>
             </div>
           )}
 
+          <div className="grid gap-6 lg:grid-cols-2">
+          <LiveActivity />
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2"><Activity className="size-4 text-accent" />Recent security events</CardTitle>
               <Link href="/audit" className="text-xs text-accent hover:underline">View audit log</Link></CardHeader>
@@ -86,6 +89,7 @@ export default function OverviewPage() {
                 </ul>)}
             </CardContent>
           </Card>
+          </div>
         </div>
       )}
     </>

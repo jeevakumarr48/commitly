@@ -1,6 +1,6 @@
 # Commitly evaluation results
 
-Measured on 2026-12-02. Every number below comes from a real run of the scripts in `scripts/`, with raw output in `raw/`. Nothing is estimated or invented. Each measurement is a single run unless a range is shown, so treat timings as indicative rather than statistically tested.
+Measured on 2026-12-02. Every number below comes from a real run of the scripts in this folder. Nothing is estimated or invented. Each measurement is a single run unless a range is shown, so treat timings as indicative rather than statistically tested.
 
 ## Setup
 
@@ -100,7 +100,8 @@ The five findings without a patch need a design change, such as parameterized qu
 ## Engineering issues found by the evaluation
 
 1. **Slow scanner version check.** Without `--disable-version-check`, `semgrep --version` contacted the network and stalled for 30 s per scan, which made a cold scan take 37 s. After the fix (adding the flag and caching the probe), a cold scan takes 5 s.
-2. **Crash on a repeated CVE.** pygoat reports one CVE against two packages in the same scan, and ingest failed with a unique-constraint error, so the whole scan was marked failed. Fixed, with a regression test that fails before the fix and passes after it. The backend suite is now 40 tests, all passing.
+2. **Crash on a repeated CVE.** pygoat reports one CVE against two packages in the same scan, and ingest failed with a unique-constraint error, so the whole scan was marked failed. Fixed, with a regression test that fails before the fix and passes after it.
+3. **Race between parallel scans (Round 2).** With 4 workers, about 1 scan in 8 failed when two scans inserted the same CVE at once. Fixed with `INSERT … ON CONFLICT DO NOTHING`. After the fix, 32 of 32 scans across four repeated runs completed, and the 12-scan run below had 0 failures.
 
 ## Observations for the discussion section
 
@@ -116,3 +117,45 @@ The five findings without a patch need a design change, such as parameterized qu
 - Timings come from a cloud container, not the laptop used for the demo.
 - The Claude API path was not exercised.
 - Trivy's DB download time is excluded.
+
+
+# Round 2 additions (measured 2026-12-12)
+
+The sample results above were re-run after the Round 2 changes and are unchanged: 69 raw results became 67 findings, 51 were auto-resolved after the fixes, and the release went from BLOCKED to WARNINGS.
+
+## Table 6. Parallel scans (`run_scale.py`)
+
+12 distinct copies of vulnerable-shop were queued at once, so the unchanged-source cache could not apply. Each run used a fresh process and database on a 4-core container. The API was probed every 0.2 s during the load.
+
+| Workers | Total time | Throughput | Completed | API p50 | API p95 |
+|---|---|---|---|---|---|
+| 1 | 83.4 s | 8.6 scans/min | 12 / 12 | 11.9 ms | 27.8 ms |
+| 2 | 47.8 s | 15.1 scans/min | 12 / 12 | 12.4 ms | 48.5 ms |
+| 4 | 33.1 s | 21.7 scans/min | 12 / 12 | 22.1 ms | 52.7 ms |
+
+Going from 1 to 4 workers gives 2.5× the throughput, and the dashboard API stays responsive under load. The scaling is sub-linear because Checkov and Semgrep are CPU-bound on 4 cores.
+
+## Table 7. Real-time latency (`run_latency.py`)
+
+| Metric | Run 1 | Run 2 |
+|---|---|---|
+| Events received for one scan | 13 | 13 |
+| Publish → client receipt, median | 0.6 ms | 0.7 ms |
+| Publish → client receipt, max | 1.3 ms | 1.5 ms |
+
+The client and server were on the same machine, so this measures Commitly's own overhead, not network latency.
+
+## Table 8. Differential pull-request gate
+
+| Scenario | Introduced | Fixed | Gate | Exit code |
+|---|---|---|---|---|
+| Sample PR adds `payments.py` (SQL injection + fabricated token) over 67 existing findings | 2 (1 critical, 1 high secret) | 0 | FAIL | 1 |
+| CLI: head = vulnerable sample, baseline = same code | 0 | 0 | PASS | 0 |
+| CLI: head = fixed sample, baseline = vulnerable sample | 16 (upgraded packages carry newer CVEs) | 51 | FAIL (3 new high) | 1 |
+| CLI: head = vulnerable sample, baseline = fixed sample | 51 | 16 | FAIL (4 critical, 3 secrets, 22 high) | 1 |
+
+Existing debt never fails an unrelated PR (row 2). The gate still catches real regressions such as newly vulnerable package versions (row 3).
+
+## Test suite
+- **Backend:** 51 tests (pytest) cover webhook signature and replay, push and PR flows, the read-only guarantee for PR scans, the CLI, SARIF, API-key roles and the event bus.
+- **Frontend:** 11 tests (vitest), plus lint, type check and production build.

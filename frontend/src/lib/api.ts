@@ -15,18 +15,43 @@ async function parseError(res: Response): Promise<ApiError> {
   } catch {
     /* non-JSON error body */
   }
+  if (res.status === 401) msg += ". Add your API key under Settings";
   return new ApiError(res.status, msg);
 }
+
+const KEY_STORAGE = "commitly_api_key";
+/** Optional API key (when the backend sets SF_API_KEYS). Kept in this browser session only. */
+export const apiKey = {
+  get: () => (typeof window === "undefined" ? null : window.sessionStorage.getItem(KEY_STORAGE)),
+  set: (v: string | null) => { if (v) window.sessionStorage.setItem(KEY_STORAGE, v); else window.sessionStorage.removeItem(KEY_STORAGE); },
+};
+export const authHeaders = (): Record<string, string> => { const k = apiKey.get(); return k ? { Authorization: `Bearer ${k}` } : {}; };
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const isForm = init?.body instanceof FormData;
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
-    headers: isForm ? init?.headers : { "Content-Type": "application/json", ...init?.headers },
+    headers: { ...authHeaders(), ...(isForm ? {} : { "Content-Type": "application/json" }), ...(init?.headers as Record<string, string> | undefined) },
   });
   if (!res.ok) throw await parseError(res);
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+/** Authenticated download: fetches with the API key, then saves (or opens) the blob. */
+export async function download(path: string, filename?: string, open = false): Promise<void> {
+  const res = await fetch(`${API_URL}${path}`, { headers: authHeaders() });
+  if (!res.ok) throw await parseError(res);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  if (open) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+  else {
+    const cd = res.headers.get("content-disposition") ?? "";
+    a.download = filename ?? cd.match(/filename="?([^";]+)"?/)?.[1] ?? "commitly-export";
+  }
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** SWR fetcher */

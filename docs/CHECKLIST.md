@@ -1,30 +1,32 @@
-# Definition of done
+# Definition of done (Round 2)
 
-Verified on 2026-11-29 in a Linux build environment with all five scanners installed. It has not been run on Windows yet.
+Verified on 2026-12-12 in a Linux environment with all five scanners installed, using a real browser (Chrome headless) against production builds. Not yet run on Windows by us.
 
-- [x] Frontend starts (`next build` + `next start`; pages screenshotted)
-- [x] Backend starts (uvicorn; default policies seeded)
-- [x] Database initializes (SQLite, `create_all`)
-- [x] Repository registration works (GitHub URL registration; a live clone was not tested)
-- [x] ZIP upload works securely (traversal, absolute path, symlink, zip-bomb and non-zip cases tested)
-- [x] Available scanners execute (Semgrep, Gitleaks, Trivy, Checkov, Syft)
-- [x] Scanner failures handled (unavailable, timeout, failed, each isolated; restart recovery)
-- [x] Findings stored, normalized, duplicates identified
-- [x] Risk scoring works (factors labeled evidence, context or inferred)
-- [x] AI analysis works with the deterministic fallback (Claude path unit-tested with a mocked client only)
-- [x] Remediation suggestions generated (exact diffs for mechanical fixes, otherwise illustrative)
-- [x] SBOM generation works with Syft (CycloneDX and SPDX export)
-- [x] Policy evaluation works; critical violations block release
-- [x] Re-scanning updates posture (sample: blocked → warnings, 51 auto-resolved)
-- [x] Dashboard shows backend data only
-- [x] Audit history searchable and exportable
-- [x] Important UI controls call real endpoints; unbuilt modules are labeled
-- [x] Tests pass: backend 39/39, frontend 7/7, lint, typecheck, build
-- [x] README with setup instructions
-- [x] Reproducible 5-minute demo (docs/DEMO.md)
+**Platform**
+- [x] Backend, frontend and database start cleanly (uvicorn, `next build` + `next start`, SQLite)
+- [x] Secure ZIP upload (traversal, absolute path, symlink, zip-bomb and non-zip cases tested)
+- [x] GitHub clone path (benchmarked on Vulnerable-Flask-App and OWASP pygoat)
+- [x] Five scanners run; failures, timeouts and missing scanners are isolated and labeled
+- [x] Normalization, cross-scanner correlation, explainable risk, auto-resolve on rescan
+
+**Real-time and lifecycle**
+- [x] Live event stream (SSE) with replay on reconnect; live activity feed and notifications; pages refresh themselves
+- [x] GitHub webhook: HMAC signature, replay protection, push → scan, PR → differential gate (tested end to end with a local clone stand-in)
+- [x] Differential PR gate never modifies main-line findings or release decisions (tested)
+- [x] CI command: release gate, PR gate, SARIF, JSON and Markdown outputs, exit codes (tested)
+- [x] Reusable GitHub Action and a self-gating workflow (written; the CLI it runs is tested; not yet run on GitHub's runners)
+- [x] Commit status reporting (tested with a stubbed HTTP call; not yet against GitHub)
+
+**Security, performance, scale**
+- [x] API keys with admin and viewer roles across REST, downloads and the live stream (tested, and checked in the browser)
+- [x] Parallel scans: 12 scans with 1, 2 and 4 workers, 0 failures after fixing a CVE-insert race
+- [x] Benchmarks reproducible from `benchmarks/`
+
+**Quality**
+- [x] Backend 51/51, frontend 11/11, lint, type check, production build
+- [x] README with installation, architecture, security and privacy, AI disclosure, demo script
 
 ## Not done / not verified
-- Docker images and GitHub Actions workflow: written, not built or run (no Docker daemon in the build environment)
-- `trivy image` container scanning: implemented, not exercised against a real image
-- PostgreSQL: models use portable types, but the app has not been run against Postgres
-- Pull-request webhook gate, local LLM provider, multi-user auth/RBAC, Alembic migrations: not implemented
+- Claude provider against the live API (no key available; mocked tests only)
+- Docker images built and run; PostgreSQL run; `trivy image` against a real image
+- SSO and multi-tenant teams, local LLM provider, Redis event bus for multiple API replicas

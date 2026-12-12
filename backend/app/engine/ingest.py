@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import audit
-from ..models import Finding, Repository, ScanJob, Vulnerability, utcnow
+from ..models import Finding, Repository, ScanJob, Vulnerability, new_id, utcnow
 from ..redaction import redact
 from ..scanners.base import SEVERITIES, NormalizedFinding
 
@@ -103,8 +103,8 @@ def correlate(repo_id: str, src: Path, findings: list[NormalizedFinding]) -> dic
 
 def persist(db: Session, repo: Repository, scan: ScanJob, src: Path, findings: list[NormalizedFinding],
             succeeded_scanners: set[str]) -> dict:
-    db.info["pending_vulns"] = {}
     groups = correlate(repo.id, src, findings)
+    vulns = _upsert_vulns(db, findings)
     existing = {f.fingerprint: f for f in db.scalars(select(Finding).where(Finding.repository_id == repo.id))}
     now = utcnow()
     created, reopened, seen = [], [], set()
@@ -135,7 +135,7 @@ def persist(db: Session, repo: Repository, scan: ScanJob, src: Path, findings: l
         row.occurrences = len(g.members)
         row.risk_factors = [{"evidence": evidence}]  # replaced by the risk engine
         if p.cve:
-            row.vulnerability = _vuln(db, p)
+            row.vulnerability = vulns[p.cve]
         seen.add(fp)
 
     # Auto-resolve: open findings no longer reported, but only if every scanner that reported them ran successfully now.
@@ -156,16 +156,62 @@ def persist(db: Session, repo: Repository, scan: ScanJob, src: Path, findings: l
             "new": len(created), "reopened": len(reopened), "auto_resolved": len(resolved)}
 
 
-def _vuln(db: Session, f: NormalizedFinding) -> Vulnerability:
-    # The same CVE can appear in several packages in one scan, and the session may not have flushed yet.
-    pending = db.info.setdefault("pending_vulns", {})
-    v = pending.get(f.cve) or db.scalar(select(Vulnerability).where(Vulnerability.identifier == f.cve))
-    if v is None:
-        v = Vulnerability(identifier=f.cve)
-        db.add(v)
-    pending[f.cve] = v
-    v.title = f.title[:500]
-    v.severity = f.severity
-    v.cvss_score = f.extra.get("cvss")
-    v.references = f.references or None
-    return v
+def _upsert_vulns(db: Session, findings: list[NormalizedFinding]) -> dict[str, Vulnerability]:
+    """Vulnerabilities are shared across repositories, so parallel scans can meet the same CVE.
+    INSERT .. ON CONFLICT DO NOTHING makes that race safe on SQLite and PostgreSQL alike."""
+    cves = {f.cve: f for f in findings if f.cve}
+    if not cves:
+        return {}
+    dialect = db.get_bind().dialect.name
+    if dialect in ("sqlite", "postgresql"):
+        mod = __import__(f"sqlalchemy.dialects.{dialect}", fromlist=["insert"])
+        db.execute(mod.insert(Vulnerability).values([{"id": new_id(), "identifier": c} for c in cves])
+                   .on_conflict_do_nothing(index_elements=["identifier"]))
+    rows = {v.identifier: v for v in db.scalars(select(Vulnerability).where(Vulnerability.identifier.in_(list(cves))))}
+    for c, f in cves.items():
+        v = rows.get(c)
+        if v is None:  # other databases: plain insert
+            v = rows[c] = Vulnerability(identifier=c)
+            db.add(v)
+        v.title, v.severity = f.title[:500], f.severity
+        v.cvss_score, v.references = f.extra.get("cvss"), f.references or None
+    return rows
+
+def diff_against_baseline(db: Session, repo: Repository, src: Path, findings: list[NormalizedFinding],
+                          succeeded_scanners: set[str]) -> dict:
+    """Differential scan for a pull request: compare the PR head with the repository's current findings
+    WITHOUT changing them. 'Introduced' = present in the PR but not already tracked as open/accepted on the
+    default branch. Nothing is written, so a PR can never resolve or reopen findings on the main line."""
+    groups = correlate(repo.id, src, findings)
+    existing = {f.fingerprint: f for f in db.scalars(select(Finding).where(Finding.repository_id == repo.id))}
+    introduced = []
+    for fp, g in groups.items():
+        row = existing.get(fp)
+        if row is None or row.status == "resolved":
+            p = g.primary()
+            introduced.append({"title": p.title[:200], "severity": g.severity(), "category": p.category, "rule_id": p.rule_id,
+                               "file": p.file_path, "line": p.line, "scanners": sorted({m.scanner for m in g.members})})
+    fixed = [r for fp, r in existing.items() if fp not in groups and r.status == "open"
+             and set(r.scanners or []) and set(r.scanners) <= succeeded_scanners]
+    introduced.sort(key=lambda x: -SEV_RANK[x["severity"]])
+    by_sev: dict[str, int] = {}
+    for x in introduced:
+        by_sev[x["severity"]] = by_sev.get(x["severity"], 0) + 1
+    return {"raw_findings": len(findings), "unique_findings": len(groups), "introduced": len(introduced),
+            "introduced_by_severity": by_sev, "introduced_items": introduced[:50], "fixed": len(fixed),
+            "baseline_open": sum(r.status == "open" for r in existing.values())}
+
+
+def pr_gate(diff: dict, max_new_high: int = 0) -> dict:
+    """Deterministic pull-request gate: block new criticals and new secrets; cap new highs."""
+    items, reasons = diff["introduced_items"], []
+    crit = sum(1 for x in items if x["severity"] == "critical")
+    secrets = sum(1 for x in items if x["category"] == "secret")
+    high = sum(1 for x in items if x["severity"] == "high")
+    if crit:
+        reasons.append(f"{crit} new critical finding(s)")
+    if secrets:
+        reasons.append(f"{secrets} new exposed secret(s)")
+    if high > max_new_high:
+        reasons.append(f"{high} new high finding(s); limit {max_new_high}")
+    return {"result": "fail" if reasons else "pass", "reasons": reasons or ["No new critical, high or secret findings"]}

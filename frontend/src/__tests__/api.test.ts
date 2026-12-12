@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api, apiKey } from "@/lib/api";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -21,6 +21,13 @@ describe("api client", () => {
   it("does not force JSON content-type for uploads", async () => {
     const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 201 }));
     await api("/api/repositories/upload", { method: "POST", body: new FormData() });
-    expect((spy.mock.calls[0][1] as RequestInit).headers).toBeUndefined();
+    expect((spy.mock.calls[0][1] as RequestInit).headers).not.toHaveProperty("Content-Type");
+  });
+  it("sends the API key from session storage when one is set", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    apiKey.set("k-123");
+    await api("/api/repositories");
+    expect((spy.mock.calls.at(-1)![1] as RequestInit).headers).toMatchObject({ Authorization: "Bearer k-123" });
+    apiKey.set(null);
   });
 });

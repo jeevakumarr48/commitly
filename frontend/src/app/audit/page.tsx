@@ -1,8 +1,9 @@
 "use client";
+import { toast } from "sonner";
 import { useState } from "react";
 import useSWR from "swr";
 import { Download, Search } from "lucide-react";
-import { API_URL, fetcher, type AuditLog, type Page } from "@/lib/api";
+import { download, fetcher, type AuditLog, type Page } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
@@ -24,8 +25,8 @@ export default function AuditPage() {
     <>
       <PageHeader title="Audit & Reports" subtitle="Immutable record of scans, findings, AI analyses, policy changes and release decisions."
         actions={<>
-          <Button asChild size="sm" variant="outline"><a href={`${API_URL}/api/audit-logs/export?format=csv${qs}`}><Download />CSV</a></Button>
-          <Button asChild size="sm" variant="outline"><a href={`${API_URL}/api/audit-logs/export?format=json${qs}`}><Download />JSON</a></Button>
+          <Button size="sm" variant="outline" onClick={() => download(`/api/audit-logs/export?format=csv${qs}`).catch((e) => toast.error(e.message))}><Download />CSV</Button>
+          <Button size="sm" variant="outline" onClick={() => download(`/api/audit-logs/export?format=json${qs}`).catch((e) => toast.error(e.message))}><Download />JSON</Button>
         </>} />
       <Card>
         <div className="flex items-center gap-2 border-b border-border p-3">

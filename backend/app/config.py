@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     anthropic_effort: str = "low"  # low keeps cost down; raise for deeper analysis
     ai_max_context_chars: int = 6000
     demo_mode: bool = False
+    api_keys: str = ""  # "name:admin|viewer:secret,..."; empty = local single-user mode
+    github_webhook_secret: str = ""  # required to accept GitHub webhooks (HMAC-SHA256)
+    github_token: str = ""  # optional: post a commit status on scanned pull requests (repo:status scope)
+    pr_max_new_high: int = 0  # PR gate: how many NEW high findings a pull request may introduce
     risk_weights: str = ""  # JSON overrides for engine.risk.DEFAULT_WEIGHTS
     enabled_scanners: str = "semgrep,gitleaks,trivy,checkov,syft"
     semgrep_config: str = ""  # empty = bundled offline rules; "auto" or "p/default" uses the Semgrep registry

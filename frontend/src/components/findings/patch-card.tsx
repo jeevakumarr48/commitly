@@ -1,7 +1,7 @@
 "use client";
 import { toast } from "sonner";
 import { Check, Copy, Download, X } from "lucide-react";
-import { API_URL, api, type Patch } from "@/lib/api";
+import { api, download, type Patch } from "@/lib/api";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 
@@ -46,7 +46,7 @@ export function PatchCard({ p, onChange }: { p: Patch; onChange: () => void }) {
       <p className="text-[11px] text-muted">Commitly never applies, commits or merges patches. A suggestion is not safe just because it was generated; review and test it.</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={copy}><Copy />Copy</Button>
-        <Button size="sm" variant="outline" asChild><a href={`${API_URL}/api/patches/${p.id}/download`}><Download />Download .patch</a></Button>
+        <Button size="sm" variant="outline" onClick={() => download(`/api/patches/${p.id}/download`).catch((e) => toast.error(e.message))}><Download />Download .patch</Button>
         {p.approval_status === "pending" && <>
           <Button size="sm" variant="secondary" onClick={() => decide("approved")}><Check />Approve suggestion</Button>
           <Button size="sm" variant="ghost" onClick={() => decide("rejected")}><X />Reject</Button></>}

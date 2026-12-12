@@ -1,0 +1,22 @@
+# Commitly gating its own pull requests (dogfooding). The differential mode means the intentionally
+# vulnerable sample app in samples/ does not fail every PR: only what a PR introduces counts.
+name: Commitly PR gate
+on: pull_request
+permissions:
+  contents: read
+  security-events: write   # upload SARIF to code scanning
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: head }
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.base_ref }}", path: base }
+      - id: commitly
+        uses: ./head
+        with: { path: head, baseline: base }
+      - if: always() && steps.commitly.outputs.sarif != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with: { sarif_file: "${{ steps.commitly.outputs.sarif }}", category: commitly }
+        continue-on-error: true   # code scanning needs GitHub Advanced Security on private repos

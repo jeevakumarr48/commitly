@@ -66,7 +66,7 @@ def _open(db, repo_id):
 
 
 def _latest_source_scan(db, repo_id) -> ScanJob | None:
-    return db.scalar(select(ScanJob).where(ScanJob.repository_id == repo_id, ScanJob.trigger != "container",
+    return db.scalar(select(ScanJob).where(ScanJob.repository_id == repo_id, ScanJob.trigger.not_in(("container", "pull_request")),
                                            ScanJob.status.not_in(("queued", "running")))
                      .order_by(ScanJob.created_at.desc()).limit(1))
 

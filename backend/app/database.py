@@ -21,6 +21,7 @@ def _make_engine(url: str):
             cur = dbapi_conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
             cur.execute("PRAGMA journal_mode=WAL")
+            cur.execute("PRAGMA busy_timeout=10000")  # concurrent scan workers wait instead of failing
             cur.close()
     return engine
 

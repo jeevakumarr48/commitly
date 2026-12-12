@@ -28,7 +28,7 @@ export function Sidebar() {
           );
         })}
       </nav>
-      <p className="px-5 py-4 text-[10px] text-muted">v0.1 · local mode</p>
+      <p className="px-5 py-4 text-[10px] text-muted">v0.2 · self-hosted</p>
     </aside>
   );
 }

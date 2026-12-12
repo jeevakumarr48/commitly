@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { ArrowLeft, FileJson, Gavel, Play, RotateCw, Trash2 } from "lucide-react";
-import { API_URL, api, fetcher, isActive, type AuditLog, type Page, type ReleaseEvaluation, type Repository, type Scan, type ScanDetail } from "@/lib/api";
+import { ArrowLeft, FileJson, GitPullRequest, Gavel, Play, RotateCw, Trash2 } from "lucide-react";
+import { api, download, fetcher, isActive, type AuditLog, type Page, type ReleaseEvaluation, type Repository, type Scan, type ScanDetail } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { ScanStatus } from "@/components/scan-status";
+import { LiveActivity } from "@/components/live-activity";
 import { UploadZipDialog } from "@/components/upload-zip-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -72,7 +73,12 @@ export function RepositoryDetail() {
         {repo.is_demo && <Button size="sm" variant="secondary" disabled={running} onClick={async () => {
           try { await api(`/api/demo/sample-repository/${id}/apply-fixes`, { method: "POST" }); toast.success("Remediated sample uploaded. Rescanning."); setSelected(null); mutateScans(); }
           catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } }}>Apply sample fixes</Button>}
+        {repo.is_demo && <Button size="sm" variant="secondary" disabled={running} title="Scans a labeled sample pull request with the differential gate" onClick={async () => {
+          try { await api(`/api/demo/sample-repository/${id}/pull-request`, { method: "POST" }); toast.info("Sample pull request opened. Watch the gate result live."); mutateScans(); }
+          catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } }}><GitPullRequest />Open sample PR</Button>}
         {repo.source_type === "zip" && <UploadZipDialog repoId={repo.id} label="Upload new version" onDone={() => { setSelected(null); mutateScans(); }} />}
+        <Button size="sm" variant="outline" title="Open findings as SARIF 2.1.0 (GitHub code scanning, IDEs)"
+          onClick={() => download(`/api/repositories/${id}/sarif`).catch((e) => toast.error(e.message))}><FileJson />SARIF</Button>
         <Button size="sm" variant="outline" disabled={running} onClick={() => startScan(true)} title="Ignore the unchanged-source cache"><RotateCw />Full rescan</Button>
         <Button size="sm" disabled={running} onClick={() => startScan(false)}><Play />{running ? "Scanning…" : "Run scan"}</Button>
         <Dialog>
@@ -109,11 +115,17 @@ export function RepositoryDetail() {
                       <TD><ScanStatus status={e.status} />{e.error && <p className="mt-1 max-w-xs truncate text-[11px] text-muted" title={e.error}>{e.error}</p>}</TD>
                       <TD className="tabular-nums">{e.status === "succeeded" || e.status === "skipped" ? e.findings_count : "—"}</TD>
                       <TD className="text-xs text-muted tabular-nums">{e.duration_ms ? `${(e.duration_ms / 1000).toFixed(1)}s` : "—"}</TD>
-                      <TD>{e.status === "succeeded" && <a className="inline-flex items-center gap-1 text-xs text-accent hover:underline" target="_blank" rel="noreferrer"
-                        href={`${API_URL}/api/scans/${scan.id}/executions/${e.id}/raw`}><FileJson className="size-3" />Raw output</a>}</TD>
+                      <TD>{e.status === "succeeded" && <button type="button" className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+                        onClick={() => download(`/api/scans/${scan.id}/executions/${e.id}/raw`, undefined, true).catch((err) => toast.error(err.message))}><FileJson className="size-3" />Raw output</button>}</TD>
                     </TR>))}</tbody>
                 </Table>
-                {scan.summary && typeof scan.summary.unique_findings === "number" && (
+                {scan.summary && scan.trigger === "pull_request" && typeof scan.summary.introduced === "number" && (
+                  <p className="mt-3 text-xs text-muted">
+                    Pull request scan (read-only): {String(scan.summary.introduced)} new · {String(scan.summary.fixed)} fixed ·
+                    gate <span className="font-medium uppercase">{String((scan.summary.pr_gate as { result?: string } | undefined)?.result ?? "—")}</span>.
+                    The default branch&apos;s findings are unchanged. <Link href="/pull-requests" className="text-accent hover:underline">View PR results</Link>
+                  </p>)}
+                {scan.summary && scan.trigger !== "pull_request" && typeof scan.summary.unique_findings === "number" && (
                   <p className="mt-3 text-xs text-muted">
                     {String(scan.summary.raw_findings)} raw results → {String(scan.summary.unique_findings)} unique findings
                     ({String(scan.summary.duplicates_merged)} duplicates merged) · {String(scan.summary.new)} new · {String(scan.summary.auto_resolved)} resolved since last scan
@@ -123,6 +135,8 @@ export function RepositoryDetail() {
           </CardContent>
         </Card>
       </div>
+
+      <div className="mt-6"><LiveActivity repositoryId={id} limit={10} /></div>
 
       <Card className="mt-6"><CardHeader><CardTitle className="flex items-center gap-2"><Gavel className="size-4 text-accent" />Release readiness</CardTitle>
         <div className="flex items-center gap-3">{release && <><Badge tone={release.status}>{release.status}</Badge>

@@ -68,7 +68,7 @@ class ScanJob(TimestampMixin, Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     repository_id: Mapped[str] = mapped_column(ForeignKey("repositories.id", ondelete="CASCADE"), index=True)
     status: Mapped[str] = mapped_column(String(20), default="queued", index=True)  # queued|running|completed|partial|failed
-    trigger: Mapped[str] = mapped_column(String(20), default="manual")  # manual | webhook | ci
+    trigger: Mapped[str] = mapped_column(String(20), default="manual")  # manual | webhook | ci | pull_request | container
     commit_sha: Mapped[str | None] = mapped_column(String(64))
     content_hash: Mapped[str | None] = mapped_column(String(64))  # for skipping unchanged sources
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

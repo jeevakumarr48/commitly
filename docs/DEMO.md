@@ -1,21 +1,33 @@
-# Five-minute demo
+# Five-minute demo video script
 
-**Setup (before the demo):** backend and frontend running, Semgrep, Gitleaks, Trivy, Checkov and Syft on `PATH`, and an empty database (delete `backend/commitly.db`).
-Run Trivy once beforehand so its vulnerability DB is cached.
+**Before recording:**
+- Start the backend with `SF_MAX_CONCURRENT_SCANS=2` and the frontend (README Quick start). All five scanners should be on `PATH`, and the database empty (delete `backend/commitly.db`).
+- Run Trivy once beforehand so its vulnerability DB is cached.
+- Use a 1440×900 browser window.
 
-| Time | Do | Say |
+| Time | On screen | Say |
 |---|---|---|
-| 0:00 | Open **Overview** (empty) | "Commitly sits on top of the scanners teams already use and decides what matters." |
-| 0:20 | Click **Load sample repository (demo data)** | "This is an intentionally vulnerable shop app, labeled as a sample. The scan is real." |
-| 0:40 | Repository page: watch scanner rows finish | "Five scanners ran one after another, each isolated with a timeout. 69 raw results became 67 findings: Gitleaks and Semgrep both caught the same secrets, so we merged them." |
-| 1:30 | **Release readiness** card: **BLOCKED** | "Deterministic policies, not AI, block this release: 4 criticals and 3 exposed secrets. Each decision links to its evidence." |
-| 2:00 | **View findings**, sorted by risk | "Risk is explainable: the SQL injection is high from the scanner, plus internet-facing and business-critical context." |
-| 2:30 | Open the `yaml.load` finding, click **Analyze** | "The analyst explains it with this file and line, and states its limits: data flow wasn't traced." |
-| 3:00 | Click **Suggest fix** | "An exact one-line patch, statically checked: it applies cleanly and the file still parses. Nothing is auto-merged." |
-| 3:30 | **Supply Chain** | "Dependency inventory, vulnerable packages, licenses, and a CycloneDX/SPDX export." |
-| 3:50 | Back on the repository, click **Apply sample fixes** | "The team fixed injections, rotated secrets and upgraded dependencies. Rescan." |
-| 4:20 | Release goes **BLOCKED → WARNINGS**, score rises, 51 findings auto-resolved | "Remaining high-risk items now need an approval instead of blocking." |
-| 4:45 | **Audit & Reports** → Export CSV | "Every scan, analysis, patch and decision is in the audit trail." |
+| 0:00 | Overview (empty), the green **Live** dot | "Commitly is a real-time Secure SDLC platform. It runs the open-source scanners teams already trust and turns their output into one clear ship or don't-ship decision for every commit, pull request and release." |
+| 0:20 | Click **Load sample repository (demo data)** | "This is an intentionally vulnerable shop app with fake credentials, labeled as a sample. The scan is real." |
+| 0:30 | Repository page: watch **Live activity** fill as each scanner finishes | "Results stream in live over Server-Sent Events: Semgrep for code, Gitleaks for secrets, Trivy for dependencies, Checkov for infrastructure, Syft for the SBOM. Each runs isolated, with a timeout, and never executes the code." |
+| 1:00 | Notification **release BLOCKED**; Release readiness card | "Deterministic policies, not AI, block this release: 4 criticals and 3 exposed secrets. Every decision links to its evidence. 69 raw results became 67 findings, because Gitleaks and Semgrep found the same secrets and we merged them." |
+| 1:30 | **View findings**, sorted by risk; open the SQL injection | "Risk is explainable: scanner severity plus context such as internet-facing and business-critical. Nothing is claimed that wasn't observed." |
+| 1:55 | Open the `yaml.load` finding: **Analyze**, then **Suggest fix** | "The analyst explains the issue and suggests an exact one-line patch. The patch is checked to apply cleanly and parse. It's never auto-merged, and a human approves it. AI is optional; this is the offline rule engine." |
+| 2:30 | Back on the repository: **Open sample PR** | "Now continuous security. A developer opens a pull request that adds a payment webhook." |
+| 2:40 | Notification **PR #42 gate FAIL**; open **Pull Request Security** | "The pull request was scanned differentially. Out of 67 existing issues, only the two this PR introduces count: a new SQL injection and a leaked token. Old debt never blocks an unrelated PR, and the main branch is untouched. With GitHub connected, this arrives through a signed webhook and is posted back as a commit status, or runs as our GitHub Action with SARIF." |
+| 3:20 | Repository: **Apply sample fixes** and watch it live | "The team fixes the code and pushes. Rescan." |
+| 3:40 | Release goes **BLOCKED → WARNINGS**; score 8.5 → 24.3; 51 auto-resolved | "Fixed issues close automatically. Remaining high-risk items now need an approval instead of blocking. A rescan of unchanged code takes 0.04 seconds thanks to content hashing." |
+| 4:00 | **Supply Chain**: export CycloneDX; repository **SARIF** button | "SBOM export in CycloneDX and SPDX, and SARIF for GitHub code scanning." |
+| 4:15 | **Settings → Access** (viewer vs admin) | "Security of the platform itself: API keys with admin and read-only roles, HMAC-verified webhooks, hardened uploads, and secrets redacted before storage." |
+| 4:30 | `benchmarks/RESULTS.md` | "Everything is measured: 51 backend and 11 frontend tests. Scans take about 5 seconds, and 4 workers handle 21.7 scans a minute with zero failures. Live events arrive in under 2 milliseconds. Tested on OWASP pygoat too." |
+| 4:50 | **Audit & Reports** → Export CSV | "Every scan, decision and approval is in the audit trail. Commitly: security at the speed of every commit." |
 
-Numbers above come from a test run on 2026-11-29. They change as scanner databases update.
-Manual alternative to the buttons: `python samples/build_demo_zips.py` writes both ZIPs to `samples/dist/`.
+Numbers above come from test runs on 2026-12-12. They change as scanner databases update.
+
+**Tip:** record in one take with the database freshly emptied, so the live stream shows every step.
+
+**Optional CI segment (30 s):**
+```
+python -m app.cli scan ../samples/vulnerable-shop --sarif out.sarif
+```
+It prints the BLOCKED verdict with reasons and exits with code 1.

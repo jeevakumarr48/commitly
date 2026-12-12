@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import audit
+from ..events import publish
 from ..config import get_settings
 from ..database import SessionLocal
 from ..models import Dependency, Repository, SBOMComponent, ScanJob, ScannerExecution, ScannerResult, utcnow
@@ -56,6 +57,7 @@ def run_scan_safely(scan_id: str) -> None:
                 scan.status, scan.error, scan.finished_at = "failed", "Internal error during scan", utcnow()
                 audit.record(db, "scan.failed", "scan", scan.id, repository_id=scan.repository_id)
                 db.commit()
+                publish("scan.finished", scan.repository_id, scan_id=scan.id, status="failed", error=scan.error)
 
 
 def run_scan(scan_id: str, force: bool = False) -> None:
@@ -66,6 +68,8 @@ def run_scan(scan_id: str, force: bool = False) -> None:
         scan.status, scan.started_at = "running", utcnow()
         audit.record(db, "scan.started", "scan", scan.id, repository_id=repo.id)
         db.commit()
+        publish("scan.started", repo.id, scan_id=scan.id, repository=repo.name, trigger=scan.trigger,
+                scanners=[a.name for a in get_adapters()])
 
         image = (scan.summary or {}).get("image")
         if image:
@@ -79,6 +83,7 @@ def run_scan(scan_id: str, force: bool = False) -> None:
             scan.status, scan.error, scan.finished_at = "failed", str(e), utcnow()
             audit.record(db, "scan.failed", "scan", scan.id, repository_id=repo.id, details={"error": str(e)})
             db.commit()
+            _publish_finished(repo, scan)
             return
 
         # 2. Incremental: skip scanners entirely if the source is byte-identical to the last good scan
@@ -86,7 +91,8 @@ def run_scan(scan_id: str, force: bool = False) -> None:
         prev = db.scalar(select(ScanJob).where(ScanJob.repository_id == repo.id, ScanJob.id != scan.id,
                                                ScanJob.status == "completed", ScanJob.content_hash == scan.content_hash)
                          .order_by(ScanJob.created_at.desc()).limit(1))
-        if prev and not force and not (scan.summary or {}).get("force"):
+        is_pr = bool((scan.summary or {}).get("pull_request"))
+        if prev and not is_pr and not force and not (scan.summary or {}).get("force"):
             _finish_cached(db, repo, scan, prev)
             return
 
@@ -99,6 +105,7 @@ def run_scan(scan_id: str, force: bool = False) -> None:
             ex = ScannerExecution(scan_id=scan.id, scanner=adapter.name, status="running")
             db.add(ex)
             db.commit()
+            publish("scanner.started", repo.id, scan_id=scan.id, scanner=adapter.name)
             outcome = adapter.run(src, out_root / adapter.name, settings.scan_timeout_seconds)
             ex.status, ex.scanner_version, ex.duration_ms, ex.error = outcome.status, outcome.version, outcome.duration_ms, outcome.error
             if outcome.status == "succeeded":
@@ -113,6 +120,19 @@ def run_scan(scan_id: str, force: bool = False) -> None:
                     deps += [(adapter.name, c) for c in outcome.result.components]
                     vuln_counts.update(outcome.result.artifacts.get("vuln_counts", {}))
             db.commit()
+            sev: dict[str, int] = {}
+            for f in outcome.result.findings if outcome.status == "succeeded" else []:
+                sev[f.severity] = sev.get(f.severity, 0) + 1
+            publish("scanner.finished", repo.id, scan_id=scan.id, scanner=adapter.name, status=outcome.status,
+                    duration_ms=outcome.duration_ms, findings=sum(sev.values()), by_severity=sev,
+                    components=len(outcome.result.components) if outcome.status == "succeeded" and adapter.produces == "sbom" else None,
+                    preview=[{"title": f.title[:120], "severity": f.severity, "file": f.file_path, "line": f.line}
+                             for f in sorted(outcome.result.findings, key=lambda f: _SEV_ORDER.get(f.severity, 9))[:5]]
+                    if outcome.status == "succeeded" else [], error=(outcome.error or "")[:200] or None)
+
+        if is_pr:
+            _finish_pull_request(db, repo, scan, src, findings, succeeded)
+            return
 
         # 4. Normalize, correlate, persist
         stats = ingest.persist(db, repo, scan, src, findings, succeeded)
@@ -134,6 +154,7 @@ def run_scan(scan_id: str, force: bool = False) -> None:
         audit.record(db, f"scan.{scan.status}", "scan", scan.id, repository_id=repo.id,
                      details={k: v for k, v in scan.summary.items() if k != "artifacts"})
         db.commit()
+        _publish_finished(repo, scan)
 
 
 def _run_image_scan(db: Session, repo: Repository, scan: ScanJob, image: str, timeout: int) -> None:
@@ -157,9 +178,18 @@ def _run_image_scan(db: Session, repo: Repository, scan: ScanJob, image: str, ti
     _post_process(db, repo, scan)
     audit.record(db, f"scan.{scan.status}", "scan", scan.id, repository_id=repo.id, details={"image": image, **stats})
     db.commit()
+    _publish_finished(repo, scan)
 
 
 def _prepare_source(db: Session, repo: Repository, scan: ScanJob) -> Path:
+    pr = (scan.summary or {}).get("pull_request")
+    if pr and pr.get("local_path"):  # set only by the CI command line (app.cli), never by the HTTP API
+        return Path(pr["local_path"])
+    if pr:  # PR heads go to their own workspace so the default-branch copy stays intact
+        dest = repo_workspace(f"{repo.id}pr")
+        scan.commit_sha = git_clone(pr["clone_url"], pr["head_ref"], dest)
+        shutil.rmtree(dest / ".git", ignore_errors=True)
+        return dest
     if repo.source_type == "zip":
         src = Path(repo.workspace_path or "")
         if not src.is_dir():
@@ -184,6 +214,39 @@ def _finish_cached(db: Session, repo: Repository, scan: ScanJob, prev: ScanJob) 
     _post_process(db, repo, scan)
     audit.record(db, "scan.completed", "scan", scan.id, repository_id=repo.id, details={"cached_from_scan": prev.id})
     db.commit()
+    _publish_finished(repo, scan)
+
+
+def _finish_pull_request(db: Session, repo: Repository, scan: ScanJob, src: Path, findings: list[NormalizedFinding],
+                        succeeded: set[str]) -> None:
+    """PR scans are differential and read-only with respect to the repository's findings."""
+    diff = ingest.diff_against_baseline(db, repo, src, findings, succeeded)
+    gate = ingest.pr_gate(diff, get_settings().pr_max_new_high)
+    ran = [e for e in scan.executions if e.status != "unavailable"]
+    scan.status = "failed" if not succeeded else ("completed" if all(e.status == "succeeded" for e in ran) else "partial")
+    if not succeeded:
+        gate = {"result": "error", "reasons": ["No scanner succeeded"]}
+    scan.summary = {**(scan.summary or {}), **diff, "pr_gate": gate, "scanners_succeeded": sorted(succeeded)}
+    scan.finished_at = utcnow()
+    audit.record(db, "pull_request.evaluated", "scan", scan.id, repository_id=repo.id,
+                 details={"pull_request": scan.summary["pull_request"].get("number"), "gate": gate["result"],
+                          "introduced": diff["introduced"], "fixed": diff["fixed"]})
+    db.commit()
+    from ..integrations import github_status
+    github_status.report(repo, scan)
+    _publish_finished(repo, scan)
+
+
+_SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
+
+
+def _publish_finished(repo: Repository, scan: ScanJob) -> None:
+    s = scan.summary or {}
+    publish("scan.finished", repo.id, scan_id=scan.id, repository=repo.name, status=scan.status, error=scan.error,
+            release_status=repo.release_status, security_score=repo.security_score,
+            unique_findings=s.get("unique_findings"), new=s.get("new"), auto_resolved=s.get("auto_resolved"),
+            cached=bool(s.get("cached_from_scan")), trigger=scan.trigger, pull_request=s.get("pull_request"),
+            pr_gate=s.get("pr_gate"), introduced=s.get("introduced"), fixed=s.get("fixed"))
 
 
 def _post_process(db: Session, repo: Repository, scan: ScanJob) -> None:

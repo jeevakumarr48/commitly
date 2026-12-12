@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ErrorState, Loading } from "@/components/ui/states";
+import { ApiKeyCard } from "@/components/api-key-card";
 
 type Health = { status: string; app: string; ai_provider: string };
 
@@ -25,6 +26,7 @@ export default function SettingsPage() {
           <p className="text-xs text-muted">Set <code>SF_ANTHROPIC_API_KEY</code> in <code>backend/.env</code> to enable the Claude provider. Without it, the deterministic rule-based analyst is used.</p>
         </CardContent></Card>
       )}
+      <ApiKeyCard />
       {scanners && (
         <Card className="mt-6"><CardHeader><CardTitle>Scanners</CardTitle></CardHeader><CardContent>
           <p className="mb-3 text-xs text-muted">Detected on the backend host. Unavailable scanners are skipped and reported as such; Commitly never invents their results.

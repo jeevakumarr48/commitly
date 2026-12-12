@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from fastapi import Query
+from fastapi import Query, Request
 
 
 @dataclass
@@ -17,6 +17,6 @@ def pagination(page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=2
     return Pagination(page, page_size)
 
 
-def current_actor() -> str:
-    # MVP: single local operator. Token-based roles are added in the governance phase.
-    return "local-admin"
+def current_actor(request: Request) -> str:
+    """The API key's name when SF_API_KEYS is set (see app.auth); otherwise the single local operator."""
+    return getattr(request.state, "actor", None) or "local-admin"

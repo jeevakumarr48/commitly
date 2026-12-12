@@ -1,7 +1,7 @@
 import tempfile
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -11,6 +11,7 @@ from ..config import get_settings
 from ..database import get_db
 from ..deps import Pagination, current_actor, pagination
 from ..engine import orchestrator
+from ..events import publish
 from ..models import Repository, ScanJob, ScannerExecution
 from ..scanners import ALL_ADAPTERS, get_adapters
 from ..schemas import Page, RepositoryOut, ScanCreate, ScanDetail, ScanOut
@@ -30,6 +31,7 @@ def _start_scan(db: Session, repo: Repository, actor: str, force: bool = False, 
     db.flush()
     audit.record(db, "scan.queued", "scan", scan.id, repository_id=repo.id, actor=actor, details={"force": force, **(extra or {})})
     db.commit()
+    publish("scan.queued", repo.id, scan_id=scan.id, repository=repo.name, trigger=trigger)
     orchestrator.enqueue(scan.id)
     return scan
 
@@ -110,10 +112,13 @@ async def replace_upload(repo_id: str, file: UploadFile = File(...), scan: bool 
 
 
 @router.get("/api/scans", response_model=Page[ScanOut])
-def list_scans(repository_id: str | None = None, p: Pagination = Depends(pagination), db: Session = Depends(get_db)):
+def list_scans(repository_id: str | None = None, trigger: str | None = Query(None, pattern="^[a-z_]{1,20}$"),
+               p: Pagination = Depends(pagination), db: Session = Depends(get_db)):
     stmt = select(ScanJob)
     if repository_id:
         stmt = stmt.where(ScanJob.repository_id == repository_id)
+    if trigger:
+        stmt = stmt.where(ScanJob.trigger == trigger)
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     items = db.scalars(stmt.order_by(ScanJob.created_at.desc()).offset(p.offset).limit(p.page_size)).all()
     return Page(items=items, total=total, page=p.page, page_size=p.page_size)

@@ -107,7 +107,8 @@ def simulate_policy(pid: str, body: SimulateRequest, db: Session = Depends(get_d
 @router.post("/api/repositories/{repo_id}/evaluate-release", response_model=ReleaseEvaluationOut)
 def evaluate_release(repo_id: str, db: Session = Depends(get_db), actor: str = Depends(current_actor)):
     repo = get_repo_or_404(db, repo_id)
-    scan = db.scalar(select(ScanJob).where(ScanJob.repository_id == repo.id).order_by(ScanJob.created_at.desc()).limit(1))
+    scan = db.scalar(select(ScanJob).where(ScanJob.repository_id == repo.id, ScanJob.trigger != "pull_request")
+                     .order_by(ScanJob.created_at.desc()).limit(1))
     ev = engine.evaluate_release(db, repo, scan, actor)
     db.commit()
     db.refresh(ev)

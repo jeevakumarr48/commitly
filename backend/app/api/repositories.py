@@ -67,3 +67,15 @@ def delete_repository(repo_id: str, db: Session = Depends(get_db), actor: str = 
     audit.record(db, "repository.deleted", "repository", repo.id, repository_id=repo.id, actor=actor, details={"name": repo.name})
     db.delete(repo)
     db.commit()
+
+
+@router.get("/{repo_id}/sarif")
+def export_sarif(repo_id: str, db: Session = Depends(get_db)):
+    """Open findings as SARIF 2.1.0 (upload to GitHub code scanning, or open in an IDE)."""
+    from fastapi.responses import JSONResponse
+    from ..models import Finding
+    from ..sarif import to_sarif
+    repo = get_repo_or_404(db, repo_id)
+    rows = db.scalars(select(Finding).where(Finding.repository_id == repo.id, Finding.status == "open")
+                      .order_by(Finding.risk_score.desc())).all()
+    return JSONResponse(to_sarif(list(rows)), headers={"Content-Disposition": f'attachment; filename="commitly-{repo.id[:8]}.sarif"'})
