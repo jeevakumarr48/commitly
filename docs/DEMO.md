@@ -28,6 +28,7 @@ Numbers above come from test runs on 2026-12-12. They change as scanner database
 
 **Optional CI segment (30 s):**
 ```
-python -m app.cli scan ../samples/vulnerable-shop --sarif out.sarif
+python ../samples/build_demo_zips.py          # writes samples/dist/vulnerable/vulnerable-shop
+python -m app.cli scan ../samples/dist/vulnerable/vulnerable-shop --sarif out.sarif
 ```
 It prints the BLOCKED verdict with reasons and exits with code 1.

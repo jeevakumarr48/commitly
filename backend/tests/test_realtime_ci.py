@@ -14,7 +14,10 @@ import pytest
 from app.config import get_settings
 from app.events import bus
 
-SAMPLE = Path(__file__).resolve().parents[2] / "samples" / "vulnerable-shop"
+SAMPLES = Path(__file__).resolve().parents[2] / "samples"
+_spec = __import__("importlib.util").util.spec_from_file_location("demo_builder", SAMPLES / "build_demo_zips.py")
+demo = __import__("importlib.util").util.module_from_spec(_spec)
+_spec.loader.exec_module(demo)
 HAS = shutil.which("semgrep") and shutil.which("gitleaks")
 needs_scanners = pytest.mark.skipif(not HAS, reason="needs semgrep and gitleaks installed")
 SECRET = "test-webhook-secret"
@@ -103,8 +106,7 @@ def _local_clone(mapping):
 def test_webhook_push_then_pull_request_gate(client, sync_scans, hook_secret, monkeypatch, tmp_path):
     from app.engine import orchestrator
     from app.integrations import github_status
-    fixed = tmp_path / "fixed"
-    shutil.copytree(SAMPLE, fixed)
+    fixed = demo.export(tmp_path / "base")
     (fixed / "app" / "config.py").write_text("import os\nSTRIPE = os.environ.get('STRIPE_KEY')\n")
     leaky = tmp_path / "leaky"
     shutil.copytree(fixed, leaky)
@@ -176,8 +178,7 @@ def test_github_status_only_with_token_and_valid_target(monkeypatch):
 @needs_scanners
 def test_cli_release_and_pr_gate(tmp_path, monkeypatch, capsys):
     from app import cli
-    vuln = tmp_path / "vuln"
-    shutil.copytree(SAMPLE, vuln)
+    vuln = demo.export(tmp_path / "v")
     sarif, md, js = tmp_path / "o.sarif", tmp_path / "o.md", tmp_path / "o.json"
     assert cli.main(["scan", str(vuln), "--sarif", str(sarif), "--markdown", str(md), "--json", str(js)]) == 1
     out = json.loads(js.read_text())

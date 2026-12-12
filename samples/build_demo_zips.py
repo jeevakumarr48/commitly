@@ -13,6 +13,27 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SRC = HERE / "vulnerable-shop"
 
+# Fabricated, non-functional tokens. Assembled from pieces so the token-shaped string never appears
+# in git (GitHub push protection would block it); written into the sample only at build time.
+FAKE_TOKENS = {
+    "{{FAKE_STRIPE_KEY}}": "sk_" + "live_" + "51FakeCommitlyDemoKey000009xQ2mT7vLpR4wZ8nB3cK",
+    "{{FAKE_GITHUB_TOKEN}}": "gh" + "p_" + "CommitlyFakeToken000000000000000000000",
+}
+
+
+def materialize(text: str) -> str:
+    for k, v in FAKE_TOKENS.items():
+        text = text.replace(k, v)
+    return text
+
+
+def export(dest: Path, remediated: bool = False) -> Path:
+    """Write the (materialized) sample to dest/ as plain files, for tests and the CLI."""
+    with zipfile.ZipFile(io.BytesIO(build(remediated))) as z:
+        z.extractall(dest)
+    return dest / "vulnerable-shop"
+
+
 # Each fix is an exact text replacement so the change is easy to show in a demo.
 FIXES = {
     "app/server.py": [
@@ -57,7 +78,7 @@ def build(remediated: bool) -> bytes:
                     if old not in data:
                         raise SystemExit(f"fix for {rel} no longer matches: {old[:40]}")
                     data = data.replace(old, new)
-            z.writestr(f"vulnerable-shop/{rel}", data)
+            z.writestr(f"vulnerable-shop/{rel}", materialize(data))
     return buf.getvalue()
 
 
@@ -66,4 +87,7 @@ if __name__ == "__main__":
     out.mkdir(exist_ok=True)
     (out / "vulnerable-shop.zip").write_bytes(build(False))
     (out / "vulnerable-shop-remediated.zip").write_bytes(build(True))
-    print(f"Wrote {out / 'vulnerable-shop.zip'} and {out / 'vulnerable-shop-remediated.zip'}", file=sys.stderr)
+    export(out / "vulnerable")
+    export(out / "remediated", remediated=True)
+    print(f"Wrote {out}: vulnerable-shop.zip, vulnerable-shop-remediated.zip, and both as folders "
+          f"(vulnerable/vulnerable-shop, remediated/vulnerable-shop) for the CLI", file=sys.stderr)

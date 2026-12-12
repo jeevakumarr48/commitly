@@ -11,6 +11,9 @@ from app.database import SessionLocal
 from app.models import Finding, ScanJob
 
 SAMPLE = Path(__file__).resolve().parents[2] / "samples" / "vulnerable-shop"
+_spec = __import__("importlib.util").util.spec_from_file_location("demo_builder", SAMPLE.parent / "build_demo_zips.py")
+demo = __import__("importlib.util").util.module_from_spec(_spec)
+_spec.loader.exec_module(demo)
 
 
 def _zip_dir(root: Path, patch: dict[str, str] | None = None) -> bytes:
@@ -19,7 +22,7 @@ def _zip_dir(root: Path, patch: dict[str, str] | None = None) -> bytes:
         for p in root.rglob("*"):
             if p.is_file():
                 rel = p.relative_to(root).as_posix()
-                z.writestr(f"vulnerable-shop/{rel}", (patch or {}).get(rel, p.read_bytes()))
+                z.writestr(f"vulnerable-shop/{rel}", (patch or {}).get(rel, demo.materialize(p.read_text(encoding="utf-8"))))
     return buf.getvalue()
 
 
