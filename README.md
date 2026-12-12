@@ -35,6 +35,7 @@ commit / PR / upload ─▶ scan (5 scanners) ─▶ normalize ─▶ correlate 
   - Nothing is ever committed automatically.
 
   See [docs/SECURITY_PRIVACY.md](docs/SECURITY_PRIVACY.md).
+- **How it works, in plain language:** [docs/FLOW.md](docs/FLOW.md).
 - **Zero cost, offline capable:** SQLite, open-source scanners and a deterministic rule-based analyst. The Claude API is optional ([docs/AI_DISCLOSURE.md](docs/AI_DISCLOSURE.md)).
 
 ## Quick start (about 10 minutes)
