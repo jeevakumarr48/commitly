@@ -12,6 +12,7 @@ Browser (Next.js) ──REST/JSON──▶ FastAPI ─┬─▶ SQLAlchemy ─�
                                    │                         Semgrep · Gitleaks · Trivy · Checkov · Syft
                                    │       └─ ingest: normalize ▶ fingerprint ▶ correlate ▶ persist ▶ auto-resolve
                                    │       └─ post_scan: risk.rescore ▶ policy.evaluate_release
+                                   ├─ auto-fix: deterministic change set ▶ patch │ verify (PR gate) │ GitHub PR (never merged)
                                    └─ AI service (on request only) ─▶ rule_based │ claude (optional) ─▶ Pydantic validation
 ```
 
@@ -35,16 +36,35 @@ Browser (Next.js) ──REST/JSON──▶ FastAPI ─┬─▶ SQLAlchemy ─�
 ## Pull requests (differential gate)
 1. GitHub sends `pull_request` (opened, synchronize, reopened, ready_for_review). The receiver checks the HMAC signature in constant time, rejects replays by delivery id, caps the body at 2 MB, and accepts only `https://github.com/` heads with safe branch names for repositories already registered.
 2. The PR head is shallow-cloned into its own workspace (`<repo>pr`), so the default-branch copy is never touched.
-3. The same five scanners run. `ingest.diff_against_baseline` fingerprints the results and compares them with the repository's tracked findings **without writing anything**:
+3. **Incremental plan** (`engine/incremental.py`, on by default). Per-file SHA-256 hashes of the default-branch workspace and the PR head give the changed and deleted files. Changed files are copied to a delta workspace. Semgrep and Gitleaks scan only the delta; Checkov runs only if an IaC file changed; Trivy and Syft run on the full head only if a dependency manifest changed. Skipped scanners are recorded as `skipped` with the reason. A finding counts as *fixed* only if the plan could have re-observed it (its file was touched or deleted, or Trivy ran), so skipping never inflates the fixed count. Falls back to a full scan when there is no baseline or the scan is forced.
+4. The planned scanners run. `ingest.diff_against_baseline` fingerprints the results and compares them with the repository's tracked findings **without writing anything**:
    * *introduced* means present in the PR but not already open or accepted on the default branch;
    * *fixed* means open on the default branch and absent in the PR, counted only when every scanner that reported it succeeded.
-4. `ingest.pr_gate` fails on any new critical, any new secret, or more than `SF_PR_MAX_NEW_HIGH` new highs. Pre-existing debt never blocks an unrelated PR.
-5. The result is stored on the scan, streamed live, shown on **Pull Request Security**, and, with `SF_GITHUB_TOKEN`, posted as the `commitly/pr-gate` commit status.
-6. PR scans use `trigger="pull_request"` and are excluded from release evaluation, so they can never change the main line's release decision.
+5. `ingest.pr_gate` fails on any new critical, any new secret, or more than `SF_PR_MAX_NEW_HIGH` new highs. Pre-existing debt never blocks an unrelated PR.
+6. The result is stored on the scan, streamed live, shown on **Pull Request Security**, and, with `SF_GITHUB_TOKEN`, posted as the `commitly/pr-gate` commit status.
+7. PR scans use `trigger="pull_request"` and are excluded from release evaluation, so they can never change the main line's release decision.
 
 Pushes to the default branch run a normal scan, which updates findings, auto-resolves fixed ones and re-evaluates the release.
 
 `app.cli` runs the same pipeline in-process with a throwaway database (`--baseline` switches to the differential gate). It writes SARIF 2.1.0, JSON and a Markdown job summary, and exits 0, 1 or 2. `action.yml` wraps it as a reusable GitHub Action.
+
+## Auto-fix
+`engine/autofix.py` turns open findings into a reviewable change set. It never guesses:
+* **Dependencies.** Pinned Python requirements (`pkg==x`) and direct npm `package.json` entries move to the lowest version that fixes every open advisory for that package, preferring the same major line. Bumped Python manifests are then re-scanned with Trivy's local database. If the target has advisories of its own, the target moves forward, up to 3 rounds. Transitive and unpinned packages are listed for a human.
+* **Code.** Only rules with an exact mechanical rewrite (for example `yaml.load` → `yaml.safe_load`, `innerHTML` → `textContent`, `debug=True` → `debug=False`). The line must still match what was scanned, or the fix is refused. Secrets are never edited; they are listed for rotation.
+* **Outputs.**
+  * `GET /api/repositories/{id}/autofix` returns a preview and a unified diff.
+  * `…/autofix.patch` downloads the patch.
+  * `POST …/autofix/verify` applies the fixes to a private copy and runs it through the incremental PR gate, so the user sees what clears and confirms nothing new is introduced.
+  * `POST …/autofix/pull-request` (GitHub repositories with `SF_GITHUB_TOKEN` only) creates the branch `commitly/autofix-<time>` from the default branch and commits each file only if GitHub's copy still equals the scanned copy, so newer work is never overwritten. It then opens a PR. It never merges and never writes to the default branch. Every action is audited.
+
+## Trends
+Each completed non-PR scan stores a posture snapshot (score, release status, open counts) in its summary. `GET /api/dashboard/trends` builds three things from these snapshots and from finding timestamps (`first_seen_at`, `resolved_at`):
+* the score series (the average of each repository's latest score after every scan);
+* introduced vs fixed findings per day or week (automatic bucket size);
+* mean time to fix, overall and per severity.
+
+PR scans never move the trend.
 
 ## Concurrency and scale
 * Scans run in a bounded `ThreadPoolExecutor`. Scanners are separate processes, so parallel scans use multiple cores. Only one scan per repository runs at a time (HTTP 409 otherwise; webhooks answer `busy`).

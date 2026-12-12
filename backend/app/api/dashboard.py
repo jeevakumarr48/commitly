@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -75,3 +75,60 @@ def overview(db: Session = Depends(get_db)):
         "demo_data_present": demo_present,
         "demo_mode": get_settings().demo_mode,
     }
+
+
+@router.get("/trends")
+def trends(repository_id: str | None = Query(None, max_length=32), days: int = Query(90, ge=1, le=365),
+           bucket: str = Query("auto", pattern="^(auto|day|week)$"), db: Session = Depends(get_db)):
+    """Posture over time, from data recorded at each scan: security score after every scan, findings
+    introduced vs fixed per day or week, and mean time to remediate. Pull-request scans are excluded."""
+    from datetime import timedelta
+    now = datetime.now(timezone.utc)
+    since = now - timedelta(days=days)
+
+    scans = db.scalars(select(ScanJob).where(ScanJob.trigger.not_in(("pull_request", "container")),
+                                             ScanJob.status.in_(("completed", "partial")), ScanJob.finished_at.is_not(None))
+                       .order_by(ScanJob.finished_at)).all()
+    latest: dict[str, float] = {}
+    score_series = []
+    for s in scans:
+        p = (s.summary or {}).get("posture") or {}
+        if p.get("security_score") is None or (repository_id and s.repository_id != repository_id):
+            continue
+        latest[s.repository_id] = p["security_score"]
+        if _aware(s.finished_at) >= since:
+            score_series.append({"t": _aware(s.finished_at).isoformat(), "scan_id": s.id, "repository_id": s.repository_id,
+                                 "score": round(sum(latest.values()) / len(latest), 1), "open_total": p.get("open_total"),
+                                 "release_status": p.get("release_status")})
+
+    q = select(Finding)
+    if repository_id:
+        q = q.where(Finding.repository_id == repository_id)
+    findings = db.scalars(q).all()
+    introduced = [_aware(f.first_seen_at) for f in findings if f.first_seen_at and _aware(f.first_seen_at) >= since]
+    fixed = [(f, _aware(f.resolved_at)) for f in findings if f.status == "resolved" and f.resolved_at and _aware(f.resolved_at) >= since]
+    span = max([*(introduced or [now]), *[t for _, t in fixed]]) - min([*(introduced or [now]), *[t for _, t in fixed]])
+    size = bucket if bucket != "auto" else ("day" if span <= timedelta(days=14) else "week")
+
+    def key(t: datetime) -> str:
+        d = t.date()
+        return (d - timedelta(days=d.weekday())).isoformat() if size == "week" else d.isoformat()
+
+    buckets: dict[str, dict] = {}
+    for t in introduced:
+        buckets.setdefault(key(t), {"introduced": 0, "fixed": 0, "ttr": []})["introduced"] += 1
+    for f, t in fixed:
+        b = buckets.setdefault(key(t), {"introduced": 0, "fixed": 0, "ttr": []})
+        b["fixed"] += 1
+        b["ttr"].append((t - _aware(f.first_seen_at)).total_seconds() / 3600)
+    periods = [{"period": k, "introduced": v["introduced"], "fixed": v["fixed"],
+                "mttr_hours": round(sum(v["ttr"]) / len(v["ttr"]), 2) if v["ttr"] else None} for k, v in sorted(buckets.items())]
+
+    ttr_by_sev: dict[str, list[float]] = {}
+    for f, t in fixed:
+        ttr_by_sev.setdefault(f.severity, []).append((t - _aware(f.first_seen_at)).total_seconds() / 3600)
+    all_ttr = [x for v in ttr_by_sev.values() for x in v]
+    return {"bucket": size, "days": days, "score_series": score_series, "periods": periods,
+            "mttr_hours": round(sum(all_ttr) / len(all_ttr), 2) if all_ttr else None,
+            "mttr_by_severity": {k: round(sum(v) / len(v), 2) for k, v in ttr_by_sev.items()},
+            "totals": {"introduced": len(introduced), "fixed": len(fixed)}}

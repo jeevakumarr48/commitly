@@ -287,3 +287,13 @@ def _remediate_dependency(f, source_line):
 def _diff(path: str, line_no: int | None, old: str, new: str) -> str:
     n = line_no or 1
     return f"--- a/{path}\n+++ b/{path}\n@@ -{n},1 +{n},1 @@\n-{old}\n+{new}\n"
+
+
+def line_fix(f, line: str) -> str | None:
+    """The exact mechanical rewrite of one flagged line, or None when no safe rewrite exists.
+    Secrets are never rewritten (they must be rotated, not edited)."""
+    k, _ = _lookup(f)
+    if not k or not k.line_fix or f.category == "secret" or not line:
+        return None
+    new = re.sub(k.line_fix[0], k.line_fix[1], line)
+    return new if new != line else None

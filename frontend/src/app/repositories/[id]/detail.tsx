@@ -11,6 +11,8 @@ import { PageHeader } from "@/components/page-header";
 import { ScanStatus } from "@/components/scan-status";
 import { LiveActivity } from "@/components/live-activity";
 import { UploadZipDialog } from "@/components/upload-zip-dialog";
+import { AutoFixDialog } from "@/components/autofix-dialog";
+import { TrendsCard } from "@/components/charts/trends";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -77,6 +79,7 @@ export function RepositoryDetail() {
           try { await api(`/api/demo/sample-repository/${id}/pull-request`, { method: "POST" }); toast.info("Sample pull request opened. Watch the gate result live."); mutateScans(); }
           catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } }}><GitPullRequest />Open sample PR</Button>}
         {repo.source_type === "zip" && <UploadZipDialog repoId={repo.id} label="Upload new version" onDone={() => { setSelected(null); mutateScans(); }} />}
+        <AutoFixDialog repoId={repo.id} disabled={running || !repo.last_scan_at} onVerify={() => mutateScans()} />
         <Button size="sm" variant="outline" title="Open findings as SARIF 2.1.0 (GitHub code scanning, IDEs)"
           onClick={() => download(`/api/repositories/${id}/sarif`).catch((e) => toast.error(e.message))}><FileJson />SARIF</Button>
         <Button size="sm" variant="outline" disabled={running} onClick={() => startScan(true)} title="Ignore the unchanged-source cache"><RotateCw />Full rescan</Button>
@@ -88,6 +91,8 @@ export function RepositoryDetail() {
               <Button variant="destructive" onClick={remove}>Remove repository</Button></div>
           </DialogContent>
         </Dialog></>} />
+
+      <div className="mb-6"><TrendsCard repositoryId={repo.id} /></div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card><CardHeader><CardTitle>Posture</CardTitle></CardHeader><CardContent className="space-y-2 text-sm">

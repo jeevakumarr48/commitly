@@ -9,6 +9,7 @@ services:
       SF_API_KEYS: ${SF_API_KEYS:-}
       SF_GITHUB_WEBHOOK_SECRET: ${SF_GITHUB_WEBHOOK_SECRET:-}
       SF_GITHUB_TOKEN: ${SF_GITHUB_TOKEN:-}
+      SF_INCREMENTAL_PR_SCANS: ${SF_INCREMENTAL_PR_SCANS:-true}
       SF_MAX_CONCURRENT_SCANS: ${SF_MAX_CONCURRENT_SCANS:-2}
     volumes: ["sf-data:/data"]
     mem_limit: 2g

@@ -225,3 +225,18 @@ export type ReleaseEvaluation = {
 
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 export const CATEGORIES = ["sast", "secret", "dependency", "iac", "container"] as const;
+
+export type Trends = {
+  bucket: "day" | "week"; days: number;
+  score_series: { t: string; scan_id: string; repository_id: string; score: number; open_total: number | null; release_status: string | null }[];
+  periods: { period: string; introduced: number; fixed: number; mttr_hours: number | null }[];
+  mttr_hours: number | null; mttr_by_severity: Partial<Record<Severity, number>>;
+  totals: { introduced: number; fixed: number };
+};
+
+export type AutoFix = {
+  items: { kind: "dependency" | "code"; file: string; title: string; before: string; after: string; finding_ids: string[]; line: number | null; note: string | null }[];
+  manual: { title: string; file: string; reason: string }[];
+  files_changed: string[]; diff: string; fixes_findings: number;
+  can_open_pr: boolean; pr_unavailable_reason: string | null;
+};

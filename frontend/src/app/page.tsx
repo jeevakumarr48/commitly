@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/page-header";
 import { Stat } from "@/components/stat";
 import { LiveActivity, LiveIndicator } from "@/components/live-activity";
 import { SeverityBar } from "@/components/charts/severity-bar";
+import { TrendsCard } from "@/components/charts/trends";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,8 @@ export default function OverviewPage() {
               </Card>
             </div>
           )}
+
+          {data.repositories > 0 && <TrendsCard />}
 
           <div className="grid gap-6 lg:grid-cols-2">
           <LiveActivity />

@@ -21,7 +21,9 @@ commit / PR / upload ─▶ scan (5 scanners) ─▶ normalize ─▶ correlate 
 
 - **Real time:** every scan streams progress over Server-Sent Events. Each scanner's result appears the moment it finishes, and the release or PR gate decision pops up as a notification on every open dashboard. Median server-to-browser latency is 0.7 ms on localhost (`benchmarks/run_latency.py`).
 - **Continuous:** scans run on every push to the default branch and on every pull request (opened or updated). A reusable GitHub Action (`action.yml`) runs Commitly inside CI with no server needed.
-- **Fast:** a full five-scanner scan of the sample takes about 5 s. A rescan of unchanged code reuses results via a content hash (0.04 s).
+- **Fast:** a full five-scanner scan of the sample takes about 5 s. A rescan of unchanged code reuses results via a content hash (0.04 s). **Incremental PR scans** run only on the files a PR changed and skip scanners whose inputs did not change: 4.9× faster on OWASP pygoat with identical findings and gate result (`benchmarks/run_incremental.py`).
+- **One-click auto-fix:** upgrades vulnerable packages to the lowest version that is actually clean (re-checked against Trivy's database, so it never trades old CVEs for new ones) and applies exact rewrites for known-safe patterns. Preview the diff, download it as a patch, **verify it by a real rescan**, or open a GitHub pull request. On pygoat: 597 findings cleared, 0 introduced (`benchmarks/run_autofix.py`). Secrets and design-level issues are never edited, only listed. Nothing is ever merged.
+- **Security trends:** score after every scan, findings introduced vs fixed per day or week, and mean time to fix overall and by severity, on the Overview and every repository page.
 - **Scalable:** a configurable worker pool. 12 queued scans: 8.6 scans/min with 1 worker, 21.7 with 4, zero failures, API p95 under 53 ms during the load (`benchmarks/run_scale.py`).
 - **Secure by design:**
   - Optional API keys with admin and viewer roles.
@@ -101,7 +103,8 @@ All settings are `SF_*` environment variables. See [backend/.env.example](backen
 |---|---|---|
 | `SF_API_KEYS` | empty (local single-user) | `name:admin\|viewer:secret,...`. Enables authentication and roles |
 | `SF_GITHUB_WEBHOOK_SECRET` | empty (webhook off) | HMAC secret for `/api/webhooks/github` |
-| `SF_GITHUB_TOKEN` | empty | Optional. Posts `commitly/pr-gate` commit statuses |
+| `SF_GITHUB_TOKEN` | empty | Optional. Posts `commitly/pr-gate` commit statuses and opens auto-fix pull requests |
+| `SF_INCREMENTAL_PR_SCANS` | true | Scan only the files a PR changed |
 | `SF_PR_MAX_NEW_HIGH` | 0 | New high findings a PR may introduce |
 | `SF_MAX_CONCURRENT_SCANS` | 1 | Worker pool size (4 measured as the best fit on a 4-core machine) |
 | `SF_DATABASE_URL` | `sqlite:///./commitly.db` | `postgresql+psycopg://…` for PostgreSQL |
@@ -113,19 +116,19 @@ All settings are `SF_*` environment variables. See [backend/.env.example](backen
 
 ## Evidence
 
-- **Tests:** 51 backend tests (pytest) and 11 frontend tests (vitest), plus lint, type check and production build. Scanner-dependent tests skip rather than fake results when a scanner is missing.
+- **Tests:** 63 backend tests (pytest) and 12 frontend tests (vitest), plus lint, type check and production build. Scanner-dependent tests skip rather than fake results when a scanner is missing.
   ```bash
   cd backend && python -m pytest -q
   cd frontend && npm test && npm run lint && npx tsc --noEmit && npm run build
   ```
-- **Benchmarks:** [benchmarks/RESULTS.md](benchmarks/RESULTS.md) covers detection on three repositories (including OWASP pygoat), scan time, incremental rescans, remediation, parallel throughput and real-time latency. Every number comes from a script in `benchmarks/`.
+- **Benchmarks:** [benchmarks/RESULTS.md](benchmarks/RESULTS.md) covers detection on three repositories (including OWASP pygoat), scan time, incremental rescans, incremental PR scans, auto-fix effectiveness, remediation, parallel throughput and real-time latency. Every number comes from a script in `benchmarks/`.
 
 ## What is real, what is not
 
 | Status | Capability |
 |---|---|
 | **Implemented and tested** | Everything in the tables above except the items below. This includes the live event stream (tested over real HTTP and in a browser), the webhook (signature, replay, push and PR flows), the differential PR gate, the CLI and SARIF, API-key roles, and parallel scans |
-| **Implemented, not verified live** | Claude provider (unit-tested with a mocked client; needs your API key); commit status posting to GitHub (tested with a stubbed HTTP call); the GitHub Action on GitHub's runners (the CLI it wraps is tested); Docker images; `trivy image` container scans; PostgreSQL |
+| **Implemented, not verified live** | Claude provider (unit-tested with a mocked client; needs your API key); commit status posting and auto-fix pull requests on GitHub (tested with a stubbed GitHub API); the GitHub Action on GitHub's runners (the CLI it wraps is tested); Docker images; `trivy image` container scans; PostgreSQL |
 | **Not implemented** | Local LLM provider, SSO and multi-tenant teams, Alembic migrations, Redis event bus for multi-replica deployments |
 
 ## Layout

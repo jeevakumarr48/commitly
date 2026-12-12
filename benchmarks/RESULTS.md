@@ -156,6 +156,37 @@ The client and server were on the same machine, so this measures Commitly's own 
 
 Existing debt never fails an unrelated PR (row 2). The gate still catches real regressions such as newly vulnerable package versions (row 3).
 
+## Table 9. Incremental pull-request scans (`run_incremental.py`)
+
+Each scenario was scanned twice in fresh processes, once with `SF_INCREMENTAL_PR_SCANS=false` (every scanner on the whole tree) and once with it on (Semgrep and Gitleaks on changed files only; Checkov only if IaC changed; Trivy and Syft only if a dependency manifest changed). Scanner time is the sum of scanner runtimes for the PR head.
+
+| Scenario | Full scan | Incremental | Speed-up | Skipped | Introduced / fixed (both modes) | Same findings and gate |
+|---|---|---|---|---|---|---|
+| Sample: PR adds one insecure file | 6,238 ms | 2,130 ms | 2.9× | Trivy, Checkov, Syft | 1 / 0, FAIL | Yes |
+| Sample: PR applies all fixes (many files) | 6,374 ms | 5,796 ms | 1.1× | none | 16 / 51, FAIL | Yes |
+| pygoat (OWASP): PR adds one insecure file | 9,338 ms | 1,894 ms | 4.9× | Trivy, Checkov, Syft | 1 / 0, FAIL | Yes |
+
+The introduced findings were compared item by item (rule, file, line) and were identical in every scenario. A PR that touches many files and the dependency manifests gets almost no speed-up, as expected. "Fixed" is only counted for findings the incremental scan could have re-observed, so skipping a scanner never makes a finding look fixed.
+
+## Table 10. One-click auto-fix (`run_autofix.py`)
+
+Each project was scanned, the auto-fix change set was built, and the change set was then verified by a real differential rescan (the same PR gate a user sees).
+
+| Project | Open findings | Changes (dependency / code) | Files | Findings targeted | Verified fixed | Verified introduced | Gate | Build time |
+|---|---|---|---|---|---|---|---|---|
+| vulnerable-shop (sample) | 67 | 11 (7 / 4) | 4 | 31 | 21 | 0 | PASS | 107 ms |
+| pygoat (OWASP) | 689 | 102 (76 / 26) | 44 | 598 | 597 | 0 | PASS | 362 ms |
+
+- On the sample, the 10 targeted findings that the rescan did not clear are exactly the npm advisories whose fix needs `npm install` to regenerate `package-lock.json`; auto-fix says so on each of those items.
+- **An engineering issue the benchmark found.** The first version upgraded each package to the lowest version that fixed its known advisories. On pygoat that rescan introduced 22 findings (for example Django 5.2.17 and cryptography 48.0.1 have newer advisories of their own), the same effect as Table 8 row 3. Auto-fix now re-checks every bumped Python manifest against Trivy's local database and moves forward until the target is clean (up to 3 rounds). After the change: 0 introduced and the gate passes.
+- Secrets and design-level issues (SQL injection, transitive dependencies) are never edited. They are listed as "needs a human" with the reason: 19 items on the sample, 40 on pygoat.
+
 ## Test suite
-- **Backend:** 51 tests (pytest) cover webhook signature and replay, push and PR flows, the read-only guarantee for PR scans, the CLI, SARIF, API-key roles and the event bus.
-- **Frontend:** 11 tests (vitest), plus lint, type check and production build.
+- **Backend:** 63 tests (pytest). The tests cover:
+  - webhook signature and replay;
+  - push and PR flows, and the read-only guarantee for PR scans;
+  - incremental plans;
+  - auto-fix, including a stubbed GitHub API that proves a PR is opened and nothing is merged or pushed to the default branch;
+  - trends;
+  - the CLI, SARIF, API-key roles and the event bus.
+- **Frontend:** 12 tests (vitest), plus lint, type check and production build.

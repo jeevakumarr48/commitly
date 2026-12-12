@@ -178,7 +178,7 @@ def _upsert_vulns(db: Session, findings: list[NormalizedFinding]) -> dict[str, V
     return rows
 
 def diff_against_baseline(db: Session, repo: Repository, src: Path, findings: list[NormalizedFinding],
-                          succeeded_scanners: set[str]) -> dict:
+                          succeeded_scanners: set[str], plan=None) -> dict:
     """Differential scan for a pull request: compare the PR head with the repository's current findings
     WITHOUT changing them. 'Introduced' = present in the PR but not already tracked as open/accepted on the
     default branch. Nothing is written, so a PR can never resolve or reopen findings on the main line."""
@@ -191,8 +191,15 @@ def diff_against_baseline(db: Session, repo: Repository, src: Path, findings: li
             p = g.primary()
             introduced.append({"title": p.title[:200], "severity": g.severity(), "category": p.category, "rule_id": p.rule_id,
                                "file": p.file_path, "line": p.line, "scanners": sorted({m.scanner for m in g.members})})
-    fixed = [r for fp, r in existing.items() if fp not in groups and r.status == "open"
-             and set(r.scanners or []) and set(r.scanners) <= succeeded_scanners]
+    deleted = set(plan.deleted) if plan else set()
+
+    def could_fix(r) -> bool:
+        if r.file_path in deleted:
+            return True  # the file is gone, so the finding is gone
+        if not (set(r.scanners or []) and set(r.scanners) <= succeeded_scanners):
+            return False
+        return plan is None or plan.in_scope(r.file_path, r.category)
+    fixed = [r for fp, r in existing.items() if fp not in groups and r.status == "open" and could_fix(r)]
     introduced.sort(key=lambda x: -SEV_RANK[x["severity"]])
     by_sev: dict[str, int] = {}
     for x in introduced:

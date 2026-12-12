@@ -17,6 +17,7 @@ Commitly handles source code and secrets, so it is designed to keep both on the 
 - Trivy downloading its public vulnerability database.
 - The Claude API, only if `SF_ANTHROPIC_API_KEY` is set and a user clicks **Analyze** or **Suggest fix**.
 - GitHub commit statuses, only if `SF_GITHUB_TOKEN` is set.
+- An auto-fix pull request, only if `SF_GITHUB_TOKEN` is set and an admin clicks **Open pull request**. It writes to a new `commitly/autofix-*` branch, skips any file that changed on GitHub since the scan, and never merges or writes to the default branch.
 
 Semgrep runs with `--metrics=off` and offline rules. No telemetry is collected by Commitly.
 
@@ -48,7 +49,7 @@ The total is capped by `SF_AI_MAX_CONTEXT_CHARS` (default 6,000 characters). Who
 - Set `SF_API_KEYS`, with a viewer key for dashboards and an admin key for operators.
 - Serve behind HTTPS (a reverse proxy), set `SF_CORS_ORIGINS` to the dashboard's origin, and set `SF_GITHUB_WEBHOOK_SECRET` to a long random value.
 - Use PostgreSQL for multiple users, and back up the data directory.
-- Give `SF_GITHUB_TOKEN` only the `repo:status` scope (or a fine-grained token with "Commit statuses: write").
+- Give `SF_GITHUB_TOKEN` the least it needs: a fine-grained token for the chosen repositories with "Commit statuses: write", plus "Contents: write" and "Pull requests: write" only if you want auto-fix pull requests. Protect the default branch so even a misused token cannot push to it.
 
 ## Known limitations
 - No SSO, per-user accounts or multi-tenant isolation. Access is per API key.

@@ -17,13 +17,18 @@ Verified on 2026-12-12 in a Linux environment with all five scanners installed, 
 - [x] Reusable GitHub Action and a self-gating workflow (written; the CLI it runs is tested; not yet run on GitHub's runners)
 - [x] Commit status reporting (tested with a stubbed HTTP call; not yet against GitHub)
 
+**Efficiency**
+- [x] Incremental PR scans: identical introduced findings and gate in 3 of 3 scenarios, up to 4.9× faster (tested and benchmarked)
+- [x] One-click auto-fix: preview, patch download, verify by rescan (0 introduced on the sample and on pygoat), GitHub PR (tested with a stubbed GitHub API; not yet run against GitHub)
+- [x] Security trends: score over time, introduced vs fixed, mean time to fix (tested; checked in the browser)
+
 **Security, performance, scale**
 - [x] API keys with admin and viewer roles across REST, downloads and the live stream (tested, and checked in the browser)
 - [x] Parallel scans: 12 scans with 1, 2 and 4 workers, 0 failures after fixing a CVE-insert race
 - [x] Benchmarks reproducible from `benchmarks/`
 
 **Quality**
-- [x] Backend 51/51, frontend 11/11, lint, type check, production build
+- [x] Backend 63/63, frontend 12/12, lint, type check, production build
 - [x] README with installation, architecture, security and privacy, AI disclosure, demo script
 
 ## Not done / not verified

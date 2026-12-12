@@ -96,17 +96,26 @@ def run_scan(scan_id: str, force: bool = False) -> None:
             _finish_cached(db, repo, scan, prev)
             return
 
-        # 3. Run each enabled adapter independently
+        # 3. Run each enabled adapter independently (PRs: only changed files, only relevant scanners)
         out_root = artifacts_dir(scan.id)
         findings: list[NormalizedFinding] = []
         succeeded: set[str] = set()
         components, deps, vuln_counts, artifacts = [], [], {}, {}
+        plan = _incremental_plan(repo, scan, src) if is_pr else None
         for adapter in get_adapters():
+            target = plan.targets.get(adapter.name, src) if plan else src
+            if plan and target is None:
+                db.add(ScannerExecution(scan_id=scan.id, scanner=adapter.name, status="skipped", duration_ms=0,
+                                        error=f"Incremental: {plan.reasons.get(adapter.name, 'not needed')}"))
+                db.commit()
+                publish("scanner.finished", repo.id, scan_id=scan.id, scanner=adapter.name, status="skipped",
+                        duration_ms=0, findings=0, by_severity={}, preview=[], error=plan.reasons.get(adapter.name))
+                continue
             ex = ScannerExecution(scan_id=scan.id, scanner=adapter.name, status="running")
             db.add(ex)
             db.commit()
             publish("scanner.started", repo.id, scan_id=scan.id, scanner=adapter.name)
-            outcome = adapter.run(src, out_root / adapter.name, settings.scan_timeout_seconds)
+            outcome = adapter.run(target, out_root / adapter.name, settings.scan_timeout_seconds)
             ex.status, ex.scanner_version, ex.duration_ms, ex.error = outcome.status, outcome.version, outcome.duration_ms, outcome.error
             if outcome.status == "succeeded":
                 succeeded.add(adapter.name)
@@ -131,7 +140,7 @@ def run_scan(scan_id: str, force: bool = False) -> None:
                     if outcome.status == "succeeded" else [], error=(outcome.error or "")[:200] or None)
 
         if is_pr:
-            _finish_pull_request(db, repo, scan, src, findings, succeeded)
+            _finish_pull_request(db, repo, scan, src, findings, succeeded, plan)
             return
 
         # 4. Normalize, correlate, persist
@@ -217,14 +226,27 @@ def _finish_cached(db: Session, repo: Repository, scan: ScanJob, prev: ScanJob) 
     _publish_finished(repo, scan)
 
 
+def _incremental_plan(repo: Repository, scan: ScanJob, head: Path):
+    """Changed-files plan for a PR scan, or None for a full scan (no baseline, disabled, or forced)."""
+    from .incremental import build_plan
+    base = Path(repo.workspace_path or "")
+    if not get_settings().incremental_pr_scans or (scan.summary or {}).get("force") or not base.is_dir() \
+            or base.resolve() == head.resolve():
+        return None
+    return build_plan(base, head, repo_workspace(f"{repo.id}delta"), [a.name for a in get_adapters()])
+
+
 def _finish_pull_request(db: Session, repo: Repository, scan: ScanJob, src: Path, findings: list[NormalizedFinding],
-                        succeeded: set[str]) -> None:
+                        succeeded: set[str], plan=None) -> None:
     """PR scans are differential and read-only with respect to the repository's findings."""
-    diff = ingest.diff_against_baseline(db, repo, src, findings, succeeded)
+    diff = ingest.diff_against_baseline(db, repo, src, findings, succeeded, plan)
+    diff["scope"] = plan.summary() if plan else {"mode": "full"}
     gate = ingest.pr_gate(diff, get_settings().pr_max_new_high)
-    ran = [e for e in scan.executions if e.status != "unavailable"]
-    scan.status = "failed" if not succeeded else ("completed" if all(e.status == "succeeded" for e in ran) else "partial")
-    if not succeeded:
+    ran = [e for e in scan.executions if e.status not in ("unavailable", "skipped")]
+    nothing_to_scan = plan is not None and not ran
+    scan.status = "completed" if nothing_to_scan else "failed" if not succeeded else (
+        "completed" if all(e.status == "succeeded" for e in ran) else "partial")
+    if not succeeded and not nothing_to_scan:
         gate = {"result": "error", "reasons": ["No scanner succeeded"]}
     scan.summary = {**(scan.summary or {}), **diff, "pr_gate": gate, "scanners_succeeded": sorted(succeeded)}
     scan.finished_at = utcnow()
@@ -256,3 +278,12 @@ def _post_process(db: Session, repo: Repository, scan: ScanJob) -> None:
     except ImportError:
         return
     post_scan.run(db, repo, scan)
+    # Snapshot posture on the scan so trends can be charted later without recomputing history.
+    db.flush()
+    from sqlalchemy import func
+    from ..models import Finding
+    open_by_sev = dict(db.execute(select(Finding.severity, func.count()).where(Finding.repository_id == repo.id,
+                                                                              Finding.status == "open")
+                                  .group_by(Finding.severity)).all())
+    scan.summary = {**(scan.summary or {}), "posture": {"security_score": repo.security_score, "release_status": repo.release_status,
+                                                        "open_by_severity": open_by_sev, "open_total": sum(open_by_sev.values())}}

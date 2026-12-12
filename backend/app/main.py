@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api import audit_logs, dashboard, demo, events, findings, policies, repositories, scans, supply_chain, webhooks
+from .api import audit_logs, autofix, dashboard, demo, events, findings, policies, repositories, scans, supply_chain, webhooks
 from .auth import AuthMiddleware
 from .config import get_settings
 from .database import SessionLocal, init_db
@@ -46,5 +46,5 @@ def health():
     return {"status": "ok", "app": settings.app_name, "ai_provider": provider_status()["active"]}
 
 
-for r in (events.router, webhooks.router, demo.router, policies.router, supply_chain.router, findings.router, scans.router, repositories.router, dashboard.router, audit_logs.router):
+for r in (events.router, autofix.router, webhooks.router, demo.router, policies.router, supply_chain.router, findings.router, scans.router, repositories.router, dashboard.router, audit_logs.router):
     app.include_router(r)
