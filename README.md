@@ -152,4 +152,4 @@ docs/             ARCHITECTURE, SECURITY_PRIVACY, AI_DISCLOSURE, DEMO, CHECKLIST
 
 ## License and credits
 
-Built on Semgrep CE, Gitleaks, Trivy, Checkov, Syft, FastAPI, SQLAlchemy, Next.js, Tailwind CSS, Recharts and Radix UI. See [docs/AI_DISCLOSURE.md](docs/AI_DISCLOSURE.md) for how AI tools were used to build Commitly.
+Built on Semgrep CE, Gitleaks, Trivy, Checkov, Syft, FastAPI, SQLAlchemy, Next.js, Tailwind CSS, Recharts and Radix UI. Licenses are listed in [docs/OPEN_SOURCE.md](docs/OPEN_SOURCE.md). See [docs/AI_DISCLOSURE.md](docs/AI_DISCLOSURE.md) for how AI tools were used to build Commitly.
