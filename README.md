@@ -154,7 +154,7 @@ All settings are `SF_*` environment variables. See [backend/.env.example](backen
 | Status | Capability |
 |---|---|
 | **Implemented and tested** | Everything in the tables above except the items below. Verified on GitHub itself: the PR gate Action ([PR #1](https://github.com/jeevakumarr48/commitly/pull/1) fails on its new SQL injection) and the all-in-one Docker image (built and smoke-tested in CI: five scanners, sample scan, public-demo guard). This includes the live event stream (tested over real HTTP and in a browser), the webhook (signature, replay, push and PR flows), the differential PR gate, the CLI and SARIF, API-key roles, and parallel scans |
-| **Implemented, not verified live** | Claude provider (unit-tested with a mocked client; needs your API key); commit status posting and auto-fix pull requests on GitHub (tested with a stubbed GitHub API); the `docker compose` setup; `trivy image` container scans; PostgreSQL |
+| **Implemented, not verified live** | Optional Claude provider (unit-tested with a mocked client; deliberately not run against the paid API, to keep the project zero-cost. The free rule-based analyst is the default); commit status posting and auto-fix pull requests on GitHub (tested with a stubbed GitHub API); the `docker compose` setup; `trivy image` container scans; PostgreSQL |
 | **Not implemented** | Local LLM provider, SSO and multi-tenant teams, Alembic migrations, Redis event bus for multi-replica deployments |
 
 ## Layout

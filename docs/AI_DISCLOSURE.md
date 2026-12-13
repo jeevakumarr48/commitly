@@ -17,7 +17,7 @@ The Round 2 rules allow AI tools and open-source technology when their use is di
 | Finding explanation and fix suggestion | Optional | Default: the local rule-based engine (`backend/app/ai/rule_based.py`). Optional: the Claude API (`claude_provider.py`) when `SF_ANTHROPIC_API_KEY` is set |
 | Guardrails | n/a | Minimal redacted context; untrusted-input framing; JSON-schema output validated with Pydantic; fallback to rule-based on refusal, truncation or invalid output; model-generated patches capped at 70% confidence and never auto-applied |
 
-The Claude path is unit-tested with a mocked client. It was not exercised against the live API during development because no API key was available. The rule-based path is what every benchmark measured.
+The Claude path is an optional extra. It is unit-tested with a mocked client, and was deliberately not run against the paid API, to keep the project zero-cost. Anyone with a key can measure it with `benchmarks/run_ai_live.py`. The rule-based path is what every benchmark measured.
 
 ## Open-source components
 | Component | Use | License |

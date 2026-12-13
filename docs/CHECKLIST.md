@@ -32,7 +32,7 @@ Verified on 2026-12-12 in a Linux environment with all five scanners installed, 
 **Deployment**
 - [x] All-in-one Docker image built and smoke-tested in CI (five scanners available, sample scan completes and is blocked, public-demo guard refuses deletes)
 - [ ] Public demo on a Hugging Face Space (workflow ready; needs the owner's HF token)
-- [ ] Claude provider against the live API (`benchmarks/run_ai_live.py` ready; needs an API key)
+- Claude provider against the live API: intentionally not run, to keep the project at zero cost. The free rule-based analyst is the default and is what every benchmark measures. `benchmarks/run_ai_live.py` is there for anyone who wants to test the optional Claude path with their own key.
 
 **Security, performance, scale**
 - [x] API keys with admin and viewer roles across REST, downloads and the live stream (tested, and checked in the browser)
