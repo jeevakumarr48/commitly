@@ -50,9 +50,10 @@ jobs:
           docker build -t commitly-render -f deploy/render/Dockerfile .
           docker run -d --name commitly-render -p 7861:7860 -m 512m commitly-render
           for i in $(seq 1 60); do curl -sf localhost:7861/api/health && break; sleep 2; done
-          curl -sf localhost:7861/api/repositories | python3 -c "import sys,json; r=json.load(sys.stdin)['items'][0]; print(r['name'], r['release_status']); assert r['release_status'] == 'blocked'"
+          curl -sf localhost:7861/api/repositories | python3 -c "import sys,json; r={x['name']: x['release_status'] for x in json.load(sys.stdin)['items']}; print(r); assert r['vulnerable-shop (sample)'] == 'warnings' and 'blocked' in r.values()"
           curl -sf localhost:7861/api/scans | python3 -c "import sys,json; i=json.load(sys.stdin)['items']; print([(s['trigger'], s['status']) for s in i]); assert any(s['trigger'] == 'pull_request' for s in i)"
           id=$(curl -sf localhost:7861/api/repositories | python3 -c "import sys,json; print(json.load(sys.stdin)['items'][0]['id'])")
+          curl -sf localhost:7861/api/health | python3 -c "import sys,json; h=json.load(sys.stdin); assert h['public_demo'] and not h['live_scans'], h"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:7861/api/repositories/$id/scan)" = 403
           curl -sf localhost:7861/api/repositories/$id/autofix > /dev/null
           docker stats --no-stream commitly-render
