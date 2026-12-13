@@ -46,13 +46,13 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allo
 
 def _warm_scanner_versions() -> None:
     """Probe scanner versions once in the background (each probe can take seconds on a small host); results are cached."""
-    from concurrent.futures import ThreadPoolExecutor
     from .scanners import ALL_ADAPTERS
     paths = settings.scanner_paths()
-    adapters = [cls(paths.get(name)) for name, cls in ALL_ADAPTERS.items()]
     try:
-        with ThreadPoolExecutor(len(adapters) or 1) as ex:
-            list(ex.map(lambda a: a.version() if a.available() else None, adapters))
+        for name, cls in ALL_ADAPTERS.items():  # one at a time: keeps peak memory low on 512 MB hosts
+            a = cls(paths.get(name))
+            if a.available():
+                a.version()
     except Exception:  # noqa: BLE001 - best effort only
         log.debug("scanner version warm-up failed", exc_info=True)
 
