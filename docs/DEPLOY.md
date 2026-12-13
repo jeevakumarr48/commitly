@@ -28,23 +28,23 @@ docker run -p 7860:7860 -e SF_PUBLIC_DEMO=true commitly      # http://localhost:
 
 Do **not** set `SF_ANTHROPIC_API_KEY` on a public demo, because strangers would spend your credits. The offline rule-based analyst answers instead.
 
-## Free hosting: Hugging Face Spaces (recommended)
+## Free hosting: Render (the live demo)
 
-A full five-scanner scan peaks at about **2.1 GB** of memory (measured: API, dashboard and scanners together). That rules out 512 MB free tiers such as Render Free. A Hugging Face **Docker Space** on the free CPU tier has 2 vCPU and 16 GB.
+The live demo, https://commitly-k4z4.onrender.com, runs on Render's free plan (512 MB, sleeps when idle).
+A full five-scanner scan peaks at about **2.1 GB**, which does not fit. So `deploy/render/Dockerfile` runs the real scanners on the
+labeled sample and its sample pull request **while the image is built** (`python -m app.demo_seed`), bakes the results in, and
+sets `SF_DEMO_LIVE_SCANS=false`. Every page works, while scan buttons explain that scans are off on this host. CI builds this image
+and runs it under a 512 MB limit; it idles at about 110 MB.
 
-**One-time setup** (about 5 minutes):
-1. Create a free account at huggingface.co.
-2. Create an access token with **write** permission: Settings → Access Tokens.
-3. In this GitHub repository, open **Settings → Secrets and variables → Actions**:
-   - New repository **secret** `HF_TOKEN`, set to the token.
-   - New repository **variable** `HF_SPACE`, set to `<your-hf-username>/commitly`.
-4. Open **Actions → Deploy public demo → Run workflow**.
+**Setup:** Render → New → Blueprint → public repository URL of this repo → Deploy. `render.yaml` selects the free plan.
 
-The workflow creates the Space if needed and uploads the build context. The Space then builds the image itself; the first build takes about 10 minutes. The demo is live at `https://<your-hf-username>-commitly.hf.space`. After that, every push to `main` redeploys.
+## Hugging Face Spaces (needs a paid plan for Docker)
 
-**Notes**
-- Free Spaces sleep after a period without visitors. The first visit after that takes a minute or two to wake.
-- Storage is temporary, so each restart starts fresh with the sample loaded again.
+Hugging Face now requires a paid plan for Docker Spaces. With one, a Space gets enough memory for live scans. Two ways:
+- `deploy/hf-space/Dockerfile`: a single file that builds from this public repo at a pinned commit. Create a Docker Space and add it; no tokens needed.
+- `.github/workflows/deploy-demo.yml`: set the `HF_TOKEN` secret and `HF_SPACE` variable, then run **Deploy public demo**.
+
+Free Spaces sleep after a period without visitors, and storage is temporary, so each restart starts fresh with the sample loaded again.
 
 ## Any other Docker host
 
