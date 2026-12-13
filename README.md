@@ -4,7 +4,7 @@
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
-![Tests](https://img.shields.io/badge/tests-113%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-117%20passing-brightgreen)
 ![Cost](https://img.shields.io/badge/cost-%240%20·%20self--hosted-0b7a4b)
 
 **Live demo:** https://commitly-k4z4.onrender.com (no install needed; free host, so the first load can take about a minute while it wakes up). It shows the labeled sample app and its sample pull request, scanned by the real scanners when the demo was built; new scans are off because the free host has 512 MB ([deploy/render](deploy/render/Dockerfile)). Run your own in one command: `docker build -t commitly . && docker run -p 7860:7860 commitly` ([docs/DEPLOY.md](docs/DEPLOY.md)).
@@ -144,7 +144,7 @@ All settings are `SF_*` environment variables. See [backend/.env.example](backen
 
 ## Evidence
 
-- **Tests:** 101 backend tests (pytest) and 12 frontend tests (vitest), plus lint, type check and production build. Scanner-dependent tests skip rather than fake results when a scanner is missing.
+- **Tests:** 102 backend tests (pytest) and 15 frontend tests (vitest), plus lint, type check and production build. Scanner-dependent tests skip rather than fake results when a scanner is missing.
   ```bash
   cd backend && python -m pytest -q
   cd frontend && npm test && npm run lint && npx tsc --noEmit && npm run build

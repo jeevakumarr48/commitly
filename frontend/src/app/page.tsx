@@ -11,6 +11,7 @@ import { Stat } from "@/components/stat";
 import { LiveActivity, LiveIndicator } from "@/components/live-activity";
 import { SeverityBar } from "@/components/charts/severity-bar";
 import { TrendsCard, hours } from "@/components/charts/trends";
+import { useDemo } from "@/lib/demo";
 import { ShipOverview } from "@/components/ship-verdict";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +23,7 @@ const dash = (v: number | null | undefined, suffix = "") => (v === null || v ===
 export default function OverviewPage() {
   const router = useRouter();
   const { data, error, isLoading, mutate } = useSWR<Overview>("/api/dashboard/overview", fetcher, { refreshInterval: 60000 });
+  const { readOnly } = useDemo();
   const loadSample = async () => {
     try {
       const repo = await api<Repository>("/api/demo/sample-repository", { method: "POST" });
@@ -46,7 +48,7 @@ export default function OverviewPage() {
               tone={data.open_by_severity.critical ? "critical" : undefined} hint={`${data.open_by_severity.critical} critical`} />
             <Stat label="Security debt" value={data.security_debt} hint="Weighted: crit 10 · high 5 · med 2 · low 1" />
             <Stat label="Avg security score" value={dash(data.average_security_score)} hint="0–100, from latest scans" />
-            <Stat label="Mean time to remediate" value={data.mean_time_to_remediate_hours == null ? "—" : hours(data.mean_time_to_remediate_hours)} hint="Resolved findings only" />
+            <Stat label="Mean time to remediate" value={data.mean_time_to_remediate_hours == null ? "—" : hours(data.mean_time_to_remediate_hours)} hint={readOnly ? "Demo timing: fixes were applied seconds apart when this demo was built" : "Resolved findings only"} />
             <Stat label="Releases blocked" value={data.release_status_counts.blocked ?? 0} tone={(data.release_status_counts.blocked ?? 0) > 0 ? "critical" : undefined}
               hint={`${data.release_status_counts.ready ?? 0} ready · ${data.release_status_counts.warnings ?? 0} with warnings · avg readiness ${dash(data.average_readiness_score)}`} />
             <Stat label="Last scan" value={<span className="text-base">{data.last_scan ? data.last_scan.status : "—"}</span>}

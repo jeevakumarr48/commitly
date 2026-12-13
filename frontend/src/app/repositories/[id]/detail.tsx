@@ -73,7 +73,7 @@ export function RepositoryDetail() {
   return (
     <>
       <Link href="/repositories" className="mb-3 inline-flex items-center gap-1 text-xs text-muted hover:text-foreground"><ArrowLeft className="size-3" />Repositories</Link>
-      {repo.is_demo && <p className="mb-3 rounded border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet">Sample data: an intentionally vulnerable demo app with fabricated credentials. Scan results are real scanner output for this sample.</p>}
+      {repo.is_demo && !readOnly && <p className="mb-3 rounded border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet">Sample data: an intentionally vulnerable demo app with fabricated credentials. Scan results are real scanner output for this sample.</p>}
       <PageHeader title={repo.name} subtitle={repo.url ?? "Uploaded ZIP archive"} actions={<>
         {repo.is_demo && !scansOff && <Button size="sm" variant="secondary" disabled={running} onClick={async () => {
           try { await api(`/api/demo/sample-repository/${id}/apply-fixes`, { method: "POST" }); toast.success("Remediated sample uploaded. Rescanning."); setSelected(null); mutateScans(); }

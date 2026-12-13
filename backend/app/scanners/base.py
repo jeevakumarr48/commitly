@@ -183,7 +183,31 @@ def _probe_version(exe: str, args: tuple[str, ...]) -> str | None:
     """Cached per process: the binary does not change between scans, and a probe can take seconds."""
     try:
         out = subprocess.run([exe, *args], capture_output=True, text=True, timeout=90, env=minimal_env())
-        text = (out.stdout or out.stderr).strip().splitlines()
-        return text[0][:80] if text else None
+        return clean_version(out.stdout or out.stderr)
     except (OSError, subprocess.TimeoutExpired):
         return None
+
+
+_SEMVER = re.compile(r"\bv?(\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.]+)?)\b")
+
+
+def clean_version(text: str | None) -> str | None:
+    """Reduce a scanner's version banner to a bare number ("Version: 0.69.3" -> "0.69.3").
+
+    Only top-level lines count, so Trivy's indented "Vulnerability DB / Version: 2" is ignored.
+    A binary that answers without a number (a source build) is reported as such, never guessed.
+    """
+    lines = [ln for ln in (text or "").splitlines() if ln.strip()]
+    if not lines:
+        return None
+    top = [ln for ln in lines if not ln[:1].isspace()]
+    for ln in top:
+        if ln.lower().startswith("version"):
+            m = _SEMVER.search(ln)
+            if m:
+                return m.group(1)
+    for ln in top:
+        m = _SEMVER.search(ln)
+        if m:
+            return m.group(1)
+    return "installed (no version reported)"

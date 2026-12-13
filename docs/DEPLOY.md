@@ -38,6 +38,11 @@ and runs it under a 512 MB limit; it idles at about 110 MB.
 
 **Setup:** Render → New → Blueprint → public repository URL of this repo → Deploy. `render.yaml` selects the free plan.
 
+**Staying awake.** `.github/workflows/keepalive.yml` requests `/api/health` every 10 minutes so the demo does not sleep. GitHub
+pauses scheduled workflows in a public repository after **60 days without commits**; after that the demo sleeps when idle and the
+first visit takes about a minute to wake it. Re-enable the workflow in the Actions tab, or push any commit, to restart it.
+`render.yaml` sets `autoDeploy: false`, so a new commit reaches the demo only after Manual Deploy → Deploy latest commit.
+
 ## Hugging Face Spaces (needs a paid plan for Docker)
 
 Hugging Face now requires a paid plan for Docker Spaces. With one, a Space gets enough memory for live scans. Two ways:

@@ -2,6 +2,7 @@
 import useSWR from "swr";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fetcher, type Trends } from "@/lib/api";
+import { useDemo } from "@/lib/demo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, ErrorState, Skeleton } from "@/components/ui/states";
 
@@ -28,6 +29,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month
 export function TrendsCard({ repositoryId }: { repositoryId?: string }) {
   const q = repositoryId ? `?repository_id=${repositoryId}` : "";
   const { data, error, isLoading } = useSWR<Trends>(`/api/dashboard/trends${q}`, fetcher);
+  const { readOnly } = useDemo();
   return (
     <Card>
       <CardHeader><CardTitle>Security trends (last {data?.days ?? 90} days)</CardTitle>
@@ -41,6 +43,7 @@ export function TrendsCard({ repositoryId }: { repositoryId?: string }) {
               {(["critical", "high", "medium"] as const).map((s) => (
                 <Mini key={s} label={`${s[0].toUpperCase()}${s.slice(1)} fixed in`} value={data.mttr_by_severity[s] != null ? hours(data.mttr_by_severity[s]) : "None fixed"} />))}
             </div>
+            {readOnly && <p className="-mt-3 text-xs text-muted">Demo timing: these fixes were applied seconds apart when this demo was built, so the times are not representative of real work.</p>}
             <div className="grid gap-6 lg:grid-cols-2">
               <figure>
                 <figcaption className="mb-2 text-xs text-muted">Security score after each scan (0 to 100, higher is safer)</figcaption>
