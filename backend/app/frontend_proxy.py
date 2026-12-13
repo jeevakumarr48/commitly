@@ -20,7 +20,9 @@ def mount(app: FastAPI, upstream: str) -> None:
     async def dashboard(path: str, request: Request):
         if path.startswith("api/") or path == "api":
             return Response(status_code=404)
-        headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP | {"accept-encoding"}}
+        headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP}
+        # Ask upstream only for encodings this client accepts; the body is relayed as-is.
+        headers["accept-encoding"] = request.headers.get("accept-encoding", "identity")
         req = client.build_request(request.method, "/" + path, params=request.query_params, headers=headers)
         try:
             up = await client.send(req, stream=True)
