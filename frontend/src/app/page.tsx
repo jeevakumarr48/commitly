@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/page-header";
 import { Stat } from "@/components/stat";
 import { LiveActivity, LiveIndicator } from "@/components/live-activity";
 import { SeverityBar } from "@/components/charts/severity-bar";
-import { TrendsCard } from "@/components/charts/trends";
+import { TrendsCard, hours } from "@/components/charts/trends";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,7 @@ export default function OverviewPage() {
               tone={data.open_by_severity.critical ? "critical" : undefined} hint={`${data.open_by_severity.critical} critical`} />
             <Stat label="Security debt" value={data.security_debt} hint="Weighted: crit 10 · high 5 · med 2 · low 1" />
             <Stat label="Avg security score" value={dash(data.average_security_score)} hint="0–100, from latest scans" />
-            <Stat label="Mean time to remediate" value={dash(data.mean_time_to_remediate_hours, " h")} hint="Resolved findings only" />
+            <Stat label="Mean time to remediate" value={data.mean_time_to_remediate_hours == null ? "—" : hours(data.mean_time_to_remediate_hours)} hint="Resolved findings only" />
             <Stat label="Releases blocked" value={data.release_status_counts.blocked ?? 0} tone={(data.release_status_counts.blocked ?? 0) > 0 ? "critical" : undefined}
               hint={`${data.release_status_counts.ready ?? 0} ready · ${data.release_status_counts.warnings ?? 0} with warnings · avg readiness ${dash(data.average_readiness_score)}`} />
             <Stat label="Last scan" value={<span className="text-base">{data.last_scan ? data.last_scan.status : "—"}</span>}
@@ -64,7 +64,7 @@ export default function OverviewPage() {
                 <CardContent>{data.status_counts.open ? <SeverityBar data={data.open_by_severity} /> : <Empty title="No open findings" hint="Run a scan to populate this chart." />}</CardContent>
               </Card>
               <Card>
-                <CardHeader><CardTitle>Scanner status (last scan)</CardTitle></CardHeader>
+                <CardHeader><CardTitle>Scanner status (last full scan)</CardTitle></CardHeader>
                 <CardContent>
                   {data.scanner_status.length === 0 ? <p className="text-sm text-muted">No scanner executions recorded.</p> : (
                     <ul className="space-y-2 text-sm">{data.scanner_status.map((s) => (

@@ -19,12 +19,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Empty, ErrorState, Loading } from "@/components/ui/states";
 import { Table, TD, TH, THead, TR } from "@/components/ui/table";
+import { useDemo } from "@/lib/demo";
 
 const num = (s: Scan, k: string) => (typeof s.summary?.[k] === "number" ? (s.summary[k] as number) : null);
 
 export function RepositoryDetail() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const { readOnly, scansOff } = useDemo();
   const [selected, setSelected] = useState<string | null>(null);
   const { data: repo, error, isLoading, mutate: mutateRepo } = useSWR<Repository>(`/api/repositories/${id}`, fetcher);
   const { data: scans, mutate: mutateScans } = useSWR<Page<Scan>>(`/api/scans?repository_id=${id}&page_size=20`, fetcher, {
@@ -72,25 +74,25 @@ export function RepositoryDetail() {
       <Link href="/repositories" className="mb-3 inline-flex items-center gap-1 text-xs text-muted hover:text-foreground"><ArrowLeft className="size-3" />Repositories</Link>
       {repo.is_demo && <p className="mb-3 rounded border border-violet/40 bg-violet/10 px-3 py-2 text-xs text-violet">Sample data: an intentionally vulnerable demo app with fabricated credentials. Scan results are real scanner output for this sample.</p>}
       <PageHeader title={repo.name} subtitle={repo.url ?? "Uploaded ZIP archive"} actions={<>
-        {repo.is_demo && <Button size="sm" variant="secondary" disabled={running} onClick={async () => {
+        {repo.is_demo && !scansOff && <Button size="sm" variant="secondary" disabled={running} onClick={async () => {
           try { await api(`/api/demo/sample-repository/${id}/apply-fixes`, { method: "POST" }); toast.success("Remediated sample uploaded. Rescanning."); setSelected(null); mutateScans(); }
           catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } }}>Apply sample fixes</Button>}
-        {repo.is_demo && <Button size="sm" variant="secondary" disabled={running} title="Scans a labeled sample pull request with the differential gate" onClick={async () => {
+        {repo.is_demo && !scansOff && <Button size="sm" variant="secondary" disabled={running} title="Scans a labeled sample pull request with the differential gate" onClick={async () => {
           try { await api(`/api/demo/sample-repository/${id}/pull-request`, { method: "POST" }); toast.info("Sample pull request opened. Watch the gate result live."); mutateScans(); }
           catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } }}><GitPullRequest />Open sample PR</Button>}
-        {repo.source_type === "zip" && <UploadZipDialog repoId={repo.id} label="Upload new version" onDone={() => { setSelected(null); mutateScans(); }} />}
-        <AutoFixDialog repoId={repo.id} disabled={running || !repo.last_scan_at} onVerify={() => mutateScans()} />
+        {repo.source_type === "zip" && !readOnly && <UploadZipDialog repoId={repo.id} label="Upload new version" onDone={() => { setSelected(null); mutateScans(); }} />}
+        <AutoFixDialog repoId={repo.id} disabled={running || !repo.last_scan_at} onVerify={() => mutateScans()} canVerify={!scansOff} canOpenPr={!readOnly} />
         <Button size="sm" variant="outline" title="Open findings as SARIF 2.1.0 (GitHub code scanning, IDEs)"
           onClick={() => download(`/api/repositories/${id}/sarif`).catch((e) => toast.error(e.message))}><FileJson />SARIF</Button>
-        <Button size="sm" variant="outline" disabled={running} onClick={() => startScan(true)} title="Ignore the unchanged-source cache"><RotateCw />Full rescan</Button>
-        <Button size="sm" disabled={running} onClick={() => startScan(false)}><Play />{running ? "Scanning…" : "Run scan"}</Button>
-        <Dialog>
+        {!scansOff && <><Button size="sm" variant="outline" disabled={running} onClick={() => startScan(true)} title="Ignore the unchanged-source cache"><RotateCw />Full rescan</Button>
+        <Button size="sm" disabled={running} onClick={() => startScan(false)}><Play />{running ? "Scanning…" : "Run scan"}</Button></>}
+        {!readOnly && <Dialog>
           <DialogTrigger asChild><Button size="sm" variant="ghost" aria-label="Remove repository"><Trash2 /></Button></DialogTrigger>
           <DialogContent title={`Remove ${repo.name}?`} description="This deletes the repository and all of its scans and findings. The audit log keeps a record.">
             <div className="flex justify-end gap-2"><DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
               <Button variant="destructive" onClick={remove}>Remove repository</Button></div>
           </DialogContent>
-        </Dialog></>} />
+        </Dialog>}</>} />
 
       <div className="mb-6"><TrendsCard repositoryId={repo.id} /></div>
 

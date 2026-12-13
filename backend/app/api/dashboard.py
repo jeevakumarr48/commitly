@@ -45,11 +45,14 @@ def overview(db: Session = Depends(get_db)):
         latest_eval.setdefault(ev.repository_id, ev.readiness_score)
 
     last_scan = db.scalar(select(ScanJob).order_by(ScanJob.created_at.desc()).limit(1))
+    # Scanner health comes from the latest full source scan: PR scans skip scanners on purpose (incremental).
+    full = db.scalar(select(ScanJob).where(ScanJob.trigger.not_in(("pull_request", "container")),
+                                           ScanJob.status.not_in(("queued", "running"))).order_by(ScanJob.created_at.desc()).limit(1))
     scanner_status = []
-    if last_scan:
+    if full:
         scanner_status = [{"scanner": e.scanner, "status": e.status, "findings": e.findings_count,
                            "duration_ms": e.duration_ms}
-                          for e in db.scalars(select(ScannerExecution).where(ScannerExecution.scan_id == last_scan.id))]
+                          for e in db.scalars(select(ScannerExecution).where(ScannerExecution.scan_id == full.id))]
 
     events = db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(10)).all()
     demo_present = bool(db.scalar(select(func.count(Repository.id)).where(Repository.is_demo.is_(True))))

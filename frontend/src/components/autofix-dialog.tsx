@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { ErrorState, Loading } from "@/components/ui/states";
 
 /** Previews the deterministic fix set; the user chooses to download it, verify it by rescan, or open a PR. Nothing merges. */
-export function AutoFixDialog({ repoId, disabled, onVerify }: { repoId: string; disabled?: boolean; onVerify?: () => void }) {
+export function AutoFixDialog({ repoId, disabled, onVerify, canVerify = true, canOpenPr = true }: { repoId: string; disabled?: boolean; onVerify?: () => void; canVerify?: boolean; canOpenPr?: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<"verify" | "pr" | null>(null);
   const { data, error, isLoading } = useSWR<AutoFix>(open ? `/api/repositories/${repoId}/autofix` : null, fetcher);
@@ -62,8 +62,8 @@ export function AutoFixDialog({ repoId, disabled, onVerify }: { repoId: string; 
             {!none && (
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
                 <Button size="sm" variant="outline" onClick={() => download(`/api/repositories/${repoId}/autofix.patch`).catch((e) => toast.error(e.message))}><Download />Download patch</Button>
-                <Button size="sm" variant="secondary" disabled={!!busy} onClick={verify} title="Rescan a patched copy with the PR gate"><ShieldCheck />{busy === "verify" ? "Starting…" : "Verify by rescan"}</Button>
-                <Button size="sm" disabled={!!busy || !data.can_open_pr} onClick={openPr} title={data.pr_unavailable_reason ?? "Create a branch and open a pull request on GitHub"}><GitPullRequest />{busy === "pr" ? "Opening…" : "Open pull request"}</Button>
+                {canVerify && <Button size="sm" variant="secondary" disabled={!!busy} onClick={verify} title="Rescan a patched copy with the PR gate"><ShieldCheck />{busy === "verify" ? "Starting…" : "Verify by rescan"}</Button>}
+                {canOpenPr && <Button size="sm" disabled={!!busy || !data.can_open_pr} onClick={openPr} title={data.pr_unavailable_reason ?? "Create a branch and open a pull request on GitHub"}><GitPullRequest />{busy === "pr" ? "Opening…" : "Open pull request"}</Button>}
               </div>)}
             {!none && data.pr_unavailable_reason && <p className="text-right text-[11px] text-muted">{data.pr_unavailable_reason}</p>}
           </div>)}

@@ -92,7 +92,8 @@ def health():
         queued = db.scalar(select(func.count()).select_from(ScanJob).where(ScanJob.status == "queued"))
         running = db.scalar(select(func.count()).select_from(ScanJob).where(ScanJob.status == "running"))
     return {"status": "ok", "app": settings.app_name, "ai_provider": provider_status()["active"],
-            "worker_mode": settings.worker_mode, "queue": {"queued": queued, "running": running}}
+            "worker_mode": settings.worker_mode, "queue": {"queued": queued, "running": running},
+            "public_demo": settings.public_demo, "live_scans": not settings.public_demo or settings.demo_live_scans}
 
 
 _ROUTERS = (events.router, autofix.router, compliance.router, webhooks.router, demo.router, policies.router, supply_chain.router, findings.router, scans.router, repositories.router, dashboard.router, audit_logs.router)

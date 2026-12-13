@@ -15,6 +15,7 @@ import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/
 import { Input, Label, Select } from "@/components/ui/input";
 import { ErrorState, Loading } from "@/components/ui/states";
 import { Table, TD, TH, THead, TR } from "@/components/ui/table";
+import { useDemo } from "@/lib/demo";
 
 type RuleType = { rule_type: string; description: string; params: string[] };
 type SimResult = { result: string; effect: string; reason: string; evidence: Record<string, unknown>; finding_ids: string[] };
@@ -103,6 +104,7 @@ export default function PoliciesPage() {
   const { data, error, isLoading, mutate } = useSWR<Policy[]>("/api/policies", fetcher);
   const { data: ruleTypes } = useSWR<RuleType[]>("/api/policies/rule-types", fetcher);
   const { data: repos, mutate: mutateRepos } = useSWR<Page<Repository>>("/api/repositories?page_size=200", fetcher);
+  const { readOnly } = useDemo();
 
   const toggle = async (p: Policy) => {
     try { await api(`/api/policies/${p.id}`, { method: "PUT", body: JSON.stringify({ enabled: !p.enabled }) }); toast.success(`${p.name} ${p.enabled ? "disabled" : "enabled"}`); mutate(); }
@@ -120,24 +122,24 @@ export default function PoliciesPage() {
   return (
     <>
       <PageHeader title="Policies & Governance" subtitle="Deterministic release gates. AI can explain findings but never decides whether a release passes."
-        actions={ruleTypes && <PolicyForm ruleTypes={ruleTypes} onSaved={() => mutate()} />} />
+        actions={ruleTypes && !readOnly && <PolicyForm ruleTypes={ruleTypes} onSaved={() => mutate()} />} />
       {error && <ErrorState error={error} onRetry={() => mutate()} />}{isLoading && <Loading />}
       {data && ruleTypes && (
         <Card><Table>
           <THead><TR><TH>Enabled</TH><TH>Policy</TH><TH>Rule</TH><TH>On failure</TH><TH>Version</TH><TH /></TR></THead>
           <tbody>{data.map((p) => (
             <TR key={p.id} className={p.enabled ? "" : "opacity-60"}>
-              <TD><label className="inline-flex cursor-pointer items-center"><input type="checkbox" checked={p.enabled} onChange={() => toggle(p)} aria-label={`Toggle ${p.name}`} /></label></TD>
+              <TD><label className="inline-flex cursor-pointer items-center"><input type="checkbox" checked={p.enabled} disabled={readOnly} onChange={() => toggle(p)} aria-label={`Toggle ${p.name}`} /></label></TD>
               <TD><p className="font-medium">{p.name}</p><p className="text-xs text-muted">{p.description}</p></TD>
               <TD className="text-xs"><code>{p.rule_type}</code><p className="mt-0.5 font-mono text-[11px] text-muted">{JSON.stringify(p.params)}</p></TD>
               <TD><Badge tone={ACTION_TONE[p.action]}>{p.action.replace("_", " ")}</Badge></TD>
               <TD className="text-xs text-muted">v{p.version} · {formatDate(p.updated_at)}</TD>
-              <TD className="whitespace-nowrap"><Simulate p={p} /><PolicyForm initial={p} ruleTypes={ruleTypes} onSaved={() => mutate()} />
+              <TD className="whitespace-nowrap"><Simulate p={p} />{!readOnly && <><PolicyForm initial={p} ruleTypes={ruleTypes} onSaved={() => mutate()} />
                 <Dialog><DialogTrigger asChild><Button size="icon" variant="ghost" aria-label="Delete policy"><Trash2 /></Button></DialogTrigger>
                   <DialogContent title={`Delete ${p.name}?`} description="Past decisions keep their record. Disabling is usually the better choice.">
                     <div className="flex justify-end gap-2"><DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
                       <DialogClose asChild><Button variant="destructive" onClick={() => remove(p)}>Delete</Button></DialogClose></div>
-                  </DialogContent></Dialog></TD>
+                  </DialogContent></Dialog></>}</TD>
             </TR>))}</tbody>
         </Table></Card>
       )}

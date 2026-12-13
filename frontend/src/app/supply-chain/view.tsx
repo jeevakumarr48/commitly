@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Container, Download, Search } from "lucide-react";
 import { api, download, fetcher, type Page, type Repository } from "@/lib/api";
 import { LicenseCompliance } from "@/components/license-compliance";
+import { useDemo } from "@/lib/demo";
 import { PageHeader } from "@/components/page-header";
 import { RepoSelect } from "@/components/repo-select";
 import { Stat } from "@/components/stat";
@@ -32,6 +33,7 @@ export function SupplyChain() {
   const [q, setQ] = useState("");
   const [vulnOnly, setVulnOnly] = useState(false);
   const [image, setImage] = useState("");
+  const { readOnly } = useDemo();
   const deps = useMemo(() => (data?.dependencies ?? []).filter((d) => (!vulnOnly || d.vulnerabilities > 0) && d.name.toLowerCase().includes(q.toLowerCase())), [data, q, vulnOnly]);
 
   const scanImage = async () => {
@@ -89,11 +91,11 @@ export function SupplyChain() {
                   {changes.removed.slice(0, 5).map((c) => <li key={"-" + c.name} className="text-sev-critical">− {c.name} {c.version}</li>)}
                 </ul></>}
             </CardContent></Card>
-            <Card><CardHeader><CardTitle className="flex items-center gap-2"><Container className="size-4 text-accent" />Container image scan</CardTitle></CardHeader><CardContent className="space-y-2">
+            {!readOnly && <Card><CardHeader><CardTitle className="flex items-center gap-2"><Container className="size-4 text-accent" />Container image scan</CardTitle></CardHeader><CardContent className="space-y-2">
               <p className="text-xs text-muted">Runs <code>trivy image</code> on demand. Trivy pulls the image, so it must be reachable from the backend host.</p>
               <Input value={image} onChange={(e) => setImage(e.target.value)} placeholder="python:3.8-slim" />
               <Button size="sm" disabled={!image.trim()} onClick={scanImage}>Scan image</Button>
-            </CardContent></Card>
+            </CardContent></Card>}
           </div>
         </div>
       )}

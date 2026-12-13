@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Toaster } from "sonner";
 import { MobileNav, Sidebar } from "@/components/sidebar";
+import { DemoBanner } from "@/components/demo-banner";
 import { LiveProvider } from "@/lib/live";
 import "./globals.css";
 
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <div className="flex min-h-screen">
           <Suspense fallback={<aside className="hidden w-60 shrink-0 border-r border-border bg-surface md:block" />}><Sidebar /></Suspense>
           <div className="flex min-w-0 flex-1 flex-col">
+            <DemoBanner />
             <Suspense fallback={null}><MobileNav /></Suspense>
             <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">{children}</main>
           </div>

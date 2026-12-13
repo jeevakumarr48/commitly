@@ -13,12 +13,14 @@ import { Input } from "@/components/ui/input";
 import { Empty, ErrorState, Loading } from "@/components/ui/states";
 import { Table, TD, TH, THead, TR } from "@/components/ui/table";
 import { AddRepoDialog } from "./add-repo-dialog";
+import { useDemo } from "@/lib/demo";
 import { UploadZipDialog } from "@/components/upload-zip-dialog";
 import { useRouter } from "next/navigation";
 
 const PAGE_SIZE = 20;
 
 export default function RepositoriesPage() {
+  const { readOnly } = useDemo();
   const router = useRouter();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
@@ -28,7 +30,7 @@ export default function RepositoriesPage() {
 
   return (
     <>
-      <PageHeader title="Repositories" subtitle="Registered sources and their current security posture." actions={<><UploadZipDialog onDone={(r) => router.push(`/repositories/${r.id}`)} /><AddRepoDialog onCreated={() => mutate()} /></>} />
+      <PageHeader title="Repositories" subtitle="Registered sources and their current security posture." actions={readOnly ? undefined : <><UploadZipDialog onDone={(r) => router.push(`/repositories/${r.id}`)} /><AddRepoDialog onCreated={() => mutate()} /></>} />
       <Card>
         <div className="flex items-center gap-2 border-b border-border p-3">
           <Search className="size-4 text-muted" />
