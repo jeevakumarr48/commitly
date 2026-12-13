@@ -15,7 +15,7 @@ export default function SettingsPage() {
   const { data, error, isLoading } = useSWR<Health>("/api/health", fetcher);
   const { data: scanners } = useSWR<ScannerInfo[]>("/api/scanners", fetcher);
   const { readOnly } = useDemo();
-  const endpoint = API_URL || (typeof window !== "undefined" ? window.location.origin : "same origin");
+  const endpoint = API_URL || "this site (/api, same origin)";
   return (
     <>
       <PageHeader title="Settings" subtitle="Runtime configuration. Secrets are set via backend environment variables and are never sent to the browser." />
