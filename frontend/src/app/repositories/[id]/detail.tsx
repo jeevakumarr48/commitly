@@ -20,6 +20,7 @@ import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/
 import { Empty, ErrorState, Loading } from "@/components/ui/states";
 import { Table, TD, TH, THead, TR } from "@/components/ui/table";
 import { useDemo } from "@/lib/demo";
+import { ShipVerdict } from "@/components/ship-verdict";
 
 const num = (s: Scan, k: string) => (typeof s.summary?.[k] === "number" ? (s.summary[k] as number) : null);
 
@@ -94,6 +95,7 @@ export function RepositoryDetail() {
           </DialogContent>
         </Dialog>}</>} />
 
+      <div className="mb-6"><ShipVerdict key={`${repo.id}:${repo.release_status}:${repo.last_scan_at}`} repo={repo} /></div>
       <div className="mb-6"><TrendsCard repositoryId={repo.id} /></div>
 
       <div className="grid gap-6 lg:grid-cols-3">

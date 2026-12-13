@@ -11,6 +11,7 @@ import { Stat } from "@/components/stat";
 import { LiveActivity, LiveIndicator } from "@/components/live-activity";
 import { SeverityBar } from "@/components/charts/severity-bar";
 import { TrendsCard, hours } from "@/components/charts/trends";
+import { ShipOverview } from "@/components/ship-verdict";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,12 +32,13 @@ export default function OverviewPage() {
 
   return (
     <>
-      <PageHeader title="Security Overview" subtitle="Live posture across all monitored repositories."
+      <PageHeader title="Security Overview" subtitle="Can each release ship, what is in the way, and what to fix first. Updates live as scans finish."
         actions={<div className="flex items-center gap-3"><LiveIndicator />{data?.demo_data_present && <Badge tone="demo"><FlaskConical className="size-3" />Includes sample data</Badge>}</div>} />
       {error && <ErrorState error={error} onRetry={() => mutate()} />}
       {isLoading && <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-24" />)}</div>}
       {data && (
         <div className="space-y-6">
+          <ShipOverview />
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Stat label="Repositories" value={data.repositories} />
             <Stat label="Total findings" value={data.findings_total} hint={`${data.status_counts.open} open · ${data.status_counts.resolved} resolved`} />
