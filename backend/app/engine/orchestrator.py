@@ -36,13 +36,18 @@ def artifacts_dir(scan_id: str) -> Path:
 
 
 def recover_interrupted(db: Session) -> None:
-    """Scans left queued/running by a previous process can never finish; mark them failed."""
+    """Scans left queued/running by a previous process can never finish; mark them failed.
+    With external workers the queue outlives the API, so nothing is touched here (workers recover their own)."""
+    if get_settings().worker_mode == "external":
+        return
     for s in db.scalars(select(ScanJob).where(ScanJob.status.in_(("queued", "running")))):
         s.status, s.error, s.finished_at = "failed", "Interrupted by server restart", utcnow()
     db.commit()
 
 
 def enqueue(scan_id: str) -> None:
+    if get_settings().worker_mode == "external":
+        return  # stays 'queued' in the database until a worker process claims it
     executor().submit(run_scan_safely, scan_id)
 
 

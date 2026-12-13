@@ -18,9 +18,10 @@
 | 3:20 | Repository: **Auto-fix** → **Verify by rescan** | "Commitly can also fix things itself. It upgrades each vulnerable package to a version that is actually clean, re-checked against the vulnerability database, and applies exact safe rewrites. Verify reruns the PR gate on the patched copy: 21 findings fixed, nothing new. With GitHub connected, one click opens a pull request. It's never merged for you." |
 | 3:40 | Repository: **Apply sample fixes** and watch it live | "Now the team ships the full fix. Rescan." |
 | 3:50 | Release goes **BLOCKED → WARNINGS**; score 8.5 → 24.3; **Security trends** card | "Fixed issues close automatically, and the trend shows the score climbing, introduced versus fixed, and mean time to fix. Pull requests scan only changed files: almost five times faster on a real project, with the same verdict." |
-| 4:10 | **Supply Chain**: export CycloneDX; repository **SARIF** button | "SBOM export in CycloneDX and SPDX, and SARIF for GitHub code scanning." |
-| 4:20 | **Settings → Access** (viewer vs admin) | "Security of the platform itself: API keys with admin and read-only roles, HMAC-verified webhooks, hardened uploads, and secrets redacted before storage." |
-| 4:35 | `benchmarks/RESULTS.md` | "Everything is measured: 63 backend and 12 frontend tests. Scans take about 5 seconds, and 4 workers handle 21.7 scans a minute with zero failures. Live events arrive in under 2 milliseconds. Tested on OWASP pygoat too." |
+| 4:05 | **Compliance (OWASP)** → **Export report**; a finding marked *imported* | "Every finding maps to the OWASP Top 10 and the CWE Top 25, exportable for an auditor. Vulnerable packages your code actually imports rank higher; unused ones rank lower but stay visible." |
+| 4:15 | Terminal: `git commit` blocked by the pre-commit hook | "And the earliest gate of all: the pre-commit hook stops a secret before it ever enters git history, in about two seconds." |
+| 4:25 | **Settings → Access** (viewer vs admin) | "Security of the platform itself: API keys with admin and read-only roles, HMAC-verified webhooks, hardened uploads, and secrets redacted before storage." |
+| 4:35 | `benchmarks/RESULTS.md` | "Everything is measured: 69 backend and 12 frontend tests. Scans take about 5 seconds, and separate worker processes scale to 28 scans a minute with zero failures. Live events arrive in under 2 milliseconds. Tested on OWASP pygoat too." |
 | 4:50 | **Audit & Reports** → Export CSV | "Every scan, decision and approval is in the audit trail. Commitly: security at the speed of every commit." |
 
 Numbers above come from test runs on 2026-12-12. They change as scanner databases update.

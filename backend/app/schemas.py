@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import model_validator, BaseModel, ConfigDict, Field, HttpUrl
 
 T = TypeVar("T")
 Criticality = Literal["low", "medium", "high", "critical"]
@@ -113,6 +113,19 @@ class FindingOut(ORM):
     last_seen_at: datetime
     resolved_at: datetime | None
     is_demo: bool
+    reachability: str | None = None  # imported | not_imported | unknown (dependencies only)
+    owasp: str | None = None  # OWASP Top 10 (2021) id, e.g. "A03"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _derived(cls, v):
+        if hasattr(v, "risk_factors"):  # ORM row: derive from stored factors and CWE without touching the DB
+            from .engine.compliance import owasp_for
+            names = {x.get("factor") for x in (v.risk_factors or []) if isinstance(x, dict)}
+            reach = ("imported" if "Imported by your code" in names else "not_imported" if "Not imported by your code" in names
+                     else "unknown" if v.category in ("dependency",) else None)
+            return {**{k: getattr(v, k) for k in cls.model_fields if hasattr(v, k)}, "reachability": reach, "owasp": owasp_for(v)[0]}
+        return v
 
 
 class AIAnalysisOut(ORM):

@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     max_archive_files: int = 20000
     scan_timeout_seconds: int = 300
     max_concurrent_scans: int = 1
+    # inprocess: scans run in the API's thread pool. external: scans wait in the database queue for
+    # `python -m app.worker` processes (any number, on one or more machines sharing the database).
+    worker_mode: str = "inprocess"
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-opus-5-5"
     anthropic_effort: str = "low"  # low keeps cost down; raise for deeper analysis

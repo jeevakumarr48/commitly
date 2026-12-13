@@ -51,6 +51,10 @@ The total is capped by `SF_AI_MAX_CONTEXT_CHARS` (default 6,000 characters). Who
 - Use PostgreSQL for multiple users, and back up the data directory.
 - Give `SF_GITHUB_TOKEN` the least it needs: a fine-grained token for the chosen repositories with "Commit statuses: write", plus "Contents: write" and "Pull requests: write" only if you want auto-fix pull requests. Protect the default branch so even a misused token cannot push to it.
 
+**Pre-commit hook:** runs locally and makes no network calls. It reads staged content only, prints file, line and rule but never a secret's value, and never overwrites an existing hook.
+
+**Worker processes:** they need only database access, never the API's keys. Progress events in the database carry the same redacted data as the live stream, and are pruned after an hour.
+
 ## Known limitations
 - No SSO, per-user accounts or multi-tenant isolation. Access is per API key.
 - The event bus is in-process, so it serves one API process. Use Redis pub/sub for several replicas (not implemented).

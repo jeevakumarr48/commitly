@@ -34,7 +34,12 @@ def _copy_source(src: Path, dest: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="commitly", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--app-dir", type=Path, help=argparse.SUPPRESS)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    pc = sub.add_parser("precommit", help="scan staged changes for secrets and critical/high flaws (git hook)")
+    pc.add_argument("path", type=Path, nargs="?", default=Path.cwd())
+    ih = sub.add_parser("install-hook", help="install the pre-commit hook into a git repository")
+    ih.add_argument("path", type=Path, nargs="?", default=Path.cwd())
     sc = sub.add_parser("scan", help="scan a directory and gate on the result")
     sc.add_argument("path", type=Path)
     sc.add_argument("--baseline", type=Path, help="base-branch checkout: switches to the differential PR gate")
@@ -46,6 +51,17 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--json", type=Path)
     sc.add_argument("--markdown", type=Path, help="e.g. $GITHUB_STEP_SUMMARY")
     a = ap.parse_args(argv)
+    if a.cmd == "precommit":
+        from .precommit import check
+        return check(a.path)
+    if a.cmd == "install-hook":
+        from .precommit import install_hook
+        try:
+            print(f"Installed {install_hook(a.path, Path(__file__).resolve().parents[1])}")
+            return 0
+        except (FileExistsError, OSError, Exception) as e:  # noqa: BLE001
+            print(f"error: {e}", file=sys.stderr)
+            return 2
     if not a.path.is_dir() or (a.baseline and not a.baseline.is_dir()):
         print("error: path must be a directory", file=sys.stderr)
         return 2

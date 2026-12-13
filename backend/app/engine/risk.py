@@ -4,7 +4,8 @@ Every point added or removed is recorded as a factor with its kind:
   evidence  – directly observed by a scanner (e.g. secret detected, CVE has a fix)
   context   – declared by the user about the repository (criticality, internet exposure)
   inferred  – Commitly's reasoning from the weakness class (e.g. injection is commonly exploitable)
-Reachability is never claimed: no call-graph analysis is performed, and the factor says so.
+Reachability is import-level only (engine/reachability.py): whether first-party code imports the vulnerable
+package. No call-graph analysis is performed, and each factor says which level of evidence it rests on.
 Weights are configurable via SF_RISK_WEIGHTS (JSON object overriding DEFAULT_WEIGHTS keys).
 """
 from __future__ import annotations
@@ -19,7 +20,7 @@ DEFAULT_WEIGHTS = {
     "base_critical": 9.0, "base_high": 7.0, "base_medium": 4.5, "base_low": 2.0, "base_info": 0.5,
     "secret_exposure": 1.5, "exploitable_class": 1.0, "internet_facing": 1.0, "public_exposure_rule": 1.0,
     "criticality_critical": 1.0, "criticality_high": 0.5, "criticality_low": -0.5,
-    "fix_available": 0.3, "corroborated": 0.3, "age_30d": 0.5, "age_90d": 1.0, "default_severity_penalty": -0.5,
+    "fix_available": 0.3, "corroborated": 0.3, "dep_imported": 0.5, "dep_not_imported": -1.5, "age_30d": 0.5, "age_90d": 1.0, "default_severity_penalty": -0.5,
 }
 EXPLOITABLE_CWES = {"CWE-78": "OS command injection", "CWE-89": "SQL injection", "CWE-94": "code injection",
                     "CWE-95": "eval injection", "CWE-502": "unsafe deserialization", "CWE-22": "path traversal",
@@ -43,7 +44,7 @@ def _f(name, delta, kind, detail):
     return {"factor": name, "delta": round(delta, 2), "kind": kind, "detail": detail}
 
 
-def score_finding(f: Finding, repo: Repository, now: datetime | None = None) -> tuple[float, str, list[dict]]:
+def score_finding(f: Finding, repo: Repository, now: datetime | None = None, index=None) -> tuple[float, str, list[dict]]:
     w = weights()
     now = now or datetime.now(timezone.utc)
     evidence = next((x.get("evidence") for x in (f.risk_factors or []) if "evidence" in x), {}) or {}
@@ -69,8 +70,19 @@ def score_finding(f: Finding, repo: Repository, now: datetime | None = None) -> 
     if f.category == "dependency":
         if f.fixed_version:
             factors.append(_f("Fix available", w["fix_available"], "evidence", f"Upgrade to {f.fixed_version} resolves it"))
-        factors.append(_f("Reachability not analyzed", 0, "inferred",
-                          "No call-graph evidence; the vulnerable code path may or may not be used"))
+        from .reachability import classify
+        state, files = classify(f.package_name, f.file_path, index) if index is not None else ("unknown", [])
+        if state == "imported":
+            shown = ", ".join(files[:3]) + (f" and {len(files) - 3} more" if len(files) > 3 else "")
+            factors.append(_f("Imported by your code", w["dep_imported"], "evidence",
+                              f"{f.package_name} is imported in {shown}. Import-level only: the vulnerable function may not be called"))
+        elif state == "not_imported":
+            factors.append(_f("Not imported by your code", w["dep_not_imported"], "inferred",
+                              f"Direct dependency {f.package_name} is never imported by first-party source. It may be unused, "
+                              "or loaded indirectly (framework plugin, CLI tool). Lower priority, still listed"))
+        else:
+            factors.append(_f("Reachability not determined", 0, "inferred",
+                              "Transitive dependency or unsupported ecosystem: no claim about whether the code uses it"))
     if len(f.scanners or []) > 1:
         factors.append(_f("Corroborated by multiple scanners", w["corroborated"], "evidence", " + ".join(f.scanners)))
     first = f.first_seen_at if f.first_seen_at.tzinfo else f.first_seen_at.replace(tzinfo=timezone.utc)
@@ -93,11 +105,15 @@ def priority_for(score: float) -> dict:
 def rescore_repository(db, repo: Repository) -> float:
     """Score every finding; store the repository security score (100 = no open risk).
     Penalty per open finding by risk category: critical 15, high 6, medium 2, low 0.5."""
+    from pathlib import Path
     from sqlalchemy import select
+    from .reachability import build_index
     penalty = 0.0
-    for f in db.scalars(select(Finding).where(Finding.repository_id == repo.id)):
+    rows = db.scalars(select(Finding).where(Finding.repository_id == repo.id)).all()
+    index = build_index(Path(repo.workspace_path)) if repo.workspace_path and any(f.category == "dependency" for f in rows) else None
+    for f in rows:
         evidence = next((x for x in (f.risk_factors or []) if "evidence" in x), None)
-        score, cat, factors = score_finding(f, repo)
+        score, cat, factors = score_finding(f, repo, index=index)
         f.risk_score, f.risk_category = score, cat
         f.risk_factors = ([evidence] if evidence else []) + factors
         if f.status == "open":

@@ -239,3 +239,169 @@ def test_converge_moves_past_targets_with_newer_advisories(monkeypatch):
     db[("django", "5.2.20")] = [""]  # an advisory with no fix: stop and report it
     files, targets = {"requirements.txt": "Django==5.2.20\n"}, {("requirements.txt", "django", "3.2"): "5.2.20"}
     assert autofix._converge(files, targets) == {("requirements.txt", "django"): 1}
+
+
+# ---------- reachability
+def test_reachability_index_and_classification(tmp_path):
+    from app.engine import reachability as R
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "a.py").write_text("import yaml\nfrom flask import Flask\nimport os, json as j\n")
+    (tmp_path / "web").mkdir()
+    (tmp_path / "web" / "r.js").write_text("const _ = require('lodash');\nimport x from '@scope/pkg/sub';\nimport './local';\n")
+    (tmp_path / "web" / "package.json").write_text('{"dependencies": {"lodash": "4.17.15", "express": "4.16.0"}}')
+    (tmp_path / "node_modules" / "evil").mkdir(parents=True)
+    (tmp_path / "node_modules" / "evil" / "i.js").write_text("require('express')")  # never counted
+    idx = R.build_index(tmp_path)
+    assert R.classify("PyYAML", "requirements.txt", idx) == ("imported", ["app/a.py"])
+    assert R.classify("flask", "requirements.txt", idx)[0] == "imported"
+    assert R.classify("requests", "requirements.txt", idx) == ("not_imported", [])
+    assert R.classify("requests", "poetry.lock", idx) == ("unknown", [])  # lockfiles hold transitive packages
+    assert R.classify("lodash", "web/package-lock.json", idx) == ("imported", ["web/r.js"])
+    assert R.classify("express", "web/package-lock.json", idx) == ("not_imported", [])
+    assert R.classify("qs", "web/package-lock.json", idx) == ("unknown", [])  # transitive
+    assert R.classify("@scope/pkg", "web/package-lock.json", idx)[0] == "imported"
+    assert R.classify("x", "go.mod", idx) == ("unknown", [])
+
+
+def test_reachability_changes_priority_but_never_hides(tmp_path):
+    from types import SimpleNamespace
+    from app.engine import reachability as R
+    from app.engine.risk import score_finding
+    (tmp_path / "a.py").write_text("import yaml\n")
+    idx = R.build_index(tmp_path)
+    repo = SimpleNamespace(internet_facing=False, business_criticality="medium")
+    mk = lambda pkg: SimpleNamespace(severity="high", scanners=["trivy"], risk_factors=[], category="dependency", cwe=[], rule_id="CVE-1",
+                                     fixed_version="9.9", package_name=pkg, file_path="requirements.txt",
+                                     first_seen_at=datetime.now(timezone.utc))
+    used, _, uf = score_finding(mk("pyyaml"), repo, index=idx)
+    unused, _, nf = score_finding(mk("requests"), repo, index=idx)
+    assert used > unused > 0
+    assert any(x["factor"] == "Imported by your code" and "a.py" in x["detail"] and x["kind"] == "evidence" for x in uf)
+    assert any(x["factor"] == "Not imported by your code" and x["kind"] == "inferred" for x in nf)
+
+
+# ---------- compliance
+def test_owasp_mapping_and_report(client):
+    from types import SimpleNamespace
+    from app.engine import compliance as C
+    mk = lambda **k: SimpleNamespace(**({"id": uuid.uuid4().hex, "title": "t", "severity": "high", "file_path": "a.py", "line": 1,
+                                         "cwe": [], "risk_score": 50, "category": "sast"} | k))
+    assert C.owasp_for(mk(cwe=["CWE-89"])) == ("A03", "cwe")
+    assert C.owasp_for(mk(cwe=["CWE-798"], category="secret")) == ("A07", "cwe")
+    assert C.owasp_for(mk(category="dependency")) == ("A06", "category")
+    assert C.owasp_for(mk(category="iac")) == ("A05", "category")
+    assert C.owasp_for(mk(cwe=["CWE-99999"])) == (None, "none")
+    rep = C.report([mk(cwe=["CWE-89"], severity="critical"), mk(cwe=["CWE-918"], severity="medium"), mk(cwe=["CWE-1"])])
+    cats = {c["id"]: c for c in rep["categories"]}
+    assert cats["A03"]["status"] == "fail" and cats["A10"]["status"] == "warn" and cats["A01"]["status"] == "pass"
+    assert len(rep["unmapped"]) == 1 and rep["categories_clear"] == 8
+    assert [x["cwe"] for x in rep["cwe_top25"]] == ["CWE-89", "CWE-918"]
+    html = C.to_html(rep, "R <x>", "now")
+    assert "R &lt;x&gt;" in html and "<x>" not in html  # escaped
+    r = client.get("/api/compliance/owasp")
+    assert r.status_code == 200 and len(r.json()["categories"]) == 10
+    r = client.get("/api/compliance/owasp/report.html")
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+
+
+# ---------- pre-commit hook
+def test_precommit_scans_index_not_worktree_and_blocks(tmp_path, monkeypatch):
+    import io as _io
+    import subprocess
+    from types import SimpleNamespace
+    from app import precommit
+    from app.scanners import adapters
+    if not shutil.which("git"):
+        pytest.skip("needs git")
+    run = lambda *a: subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
+    run("init", "-q"); run("config", "user.email", "t@t"); run("config", "user.name", "t")
+    (tmp_path / "a.py").write_text("SAFE = 1\n")
+    run("add", "a.py")
+    (tmp_path / "a.py").write_text("TOKEN = 'not staged'\n")  # working tree differs from the index
+    seen = {}
+
+    class Fake:
+        name = "gitleaks"
+
+        def executable(self):
+            return "x"
+
+        def run(self, src, out, timeout):
+            seen["content"] = (src / "a.py").read_text()
+            hit = "TOKEN" in seen["content"]
+            fs = [SimpleNamespace(category="secret", severity="high", file_path="a.py", line=1, title="Secret")] if hit else []
+            return SimpleNamespace(status="succeeded", result=SimpleNamespace(findings=fs), error=None)
+    monkeypatch.setattr(adapters, "GitleaksAdapter", Fake)
+    monkeypatch.setattr(adapters, "SemgrepAdapter", lambda: SimpleNamespace(name="semgrep", executable=lambda: None))
+    out = _io.StringIO()
+    assert precommit.check(tmp_path, out) == 0 and seen["content"] == "SAFE = 1\n" and "skipped semgrep" in out.getvalue()
+    run("add", "a.py")
+    out = _io.StringIO()
+    assert precommit.check(tmp_path, out) == 1
+    assert "a.py:1  [secret]" in out.getvalue() and "not staged" not in out.getvalue()  # value never printed
+    hook = precommit.install_hook(tmp_path, Path("/app"))
+    assert "Installed by Commitly" in hook.read_text() and hook.stat().st_mode & 0o111
+    hook.write_text("#!/bin/sh\necho mine\n")
+    with pytest.raises(FileExistsError):
+        precommit.install_hook(tmp_path, Path("/app"))  # never overwrite someone else's hook
+
+
+# ---------- external workers
+def test_worker_claims_atomically_one_scan_per_repo(monkeypatch):
+    from app import worker
+    from app.engine import orchestrator
+    monkeypatch.setattr(get_settings(), "worker_mode", "external")
+    with SessionLocal() as db:
+        db.query(ScanJob).filter(ScanJob.status.in_(("queued", "running"))).update({"status": "failed"})
+        a, b = Repository(name="wa", source_type="zip"), Repository(name="wb", source_type="zip")
+        db.add_all([a, b]); db.flush()
+        s1 = ScanJob(repository_id=a.id, status="queued", created_at=datetime.now(timezone.utc) - timedelta(seconds=3))
+        s2 = ScanJob(repository_id=a.id, status="queued", created_at=datetime.now(timezone.utc) - timedelta(seconds=2))
+        s3 = ScanJob(repository_id=b.id, status="queued", created_at=datetime.now(timezone.utc) - timedelta(seconds=1))
+        db.add_all([s1, s2, s3]); db.commit()
+        ids = (s1.id, s2.id, s3.id)
+    orchestrator.enqueue(ids[0])  # external mode: the API never runs it itself
+    assert worker.claim() == ids[0]  # oldest first
+    assert worker.claim() == ids[2]  # repo a is busy, so its second scan waits
+    assert worker.claim() is None
+    with SessionLocal() as db:
+        assert [db.get(ScanJob, i).status for i in ids] == ["running", "queued", "running"]
+        db.get(ScanJob, ids[0]).status = "completed"; db.commit()
+    assert worker.claim() == ids[1]
+    with SessionLocal() as db:
+        for i in ids:
+            db.get(ScanJob, i).status = "completed"
+        db.commit()
+
+
+def test_event_relay_crosses_processes():
+    import asyncio
+    from app.events import bus, relay
+    from app.models import EventLog
+
+    async def go():
+        sub = bus.subscribe(None)
+        task = asyncio.create_task(relay(poll=0.02))
+        await asyncio.sleep(0.05)
+        bus.persist = True
+        try:
+            with SessionLocal() as db:
+                before = db.query(EventLog).count()
+            bus.persist = True
+            from app.events import _persist
+            _persist("scan.finished", "repoX", {"scan_id": "s1"})  # what a worker process does
+        finally:
+            bus.persist = False
+        got = None
+        for _ in range(50):
+            await asyncio.sleep(0.02)
+            while not sub.queue.empty():
+                ev = sub.queue.get_nowait()
+                if ev["type"] == "scan.finished" and ev["data"].get("scan_id") == "s1":
+                    got = ev
+            if got:
+                break
+        task.cancel(); bus.unsubscribe(sub)
+        return got, before
+    got, before = asyncio.run(go())
+    assert got and got["repository_id"] == "repoX"

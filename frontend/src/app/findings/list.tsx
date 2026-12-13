@@ -69,7 +69,9 @@ export function FindingsList() {
                 <TD><RiskPill score={f.risk_score} category={f.risk_category} /></TD>
                 <TD><Badge tone={f.severity}>{f.severity}</Badge></TD>
                 <TD className="max-w-md"><Link href={`/findings/${f.id}`} className="line-clamp-2 font-medium hover:text-accent">{f.title}</Link>
-                  <p className="text-[11px] text-muted">{f.category} · {f.cve ?? f.rule_id}{f.is_demo && " · sample data"}</p></TD>
+                  <p className="text-[11px] text-muted">{f.category} · {f.cve ?? f.rule_id}{f.owasp && ` · OWASP ${f.owasp}`}{f.is_demo && " · sample data"}
+                    {f.reachability === "imported" && <span className="ml-1.5 rounded border border-sev-high/50 px-1 text-sev-high" title="Your code imports this package">imported</span>}
+                    {f.reachability === "not_imported" && <span className="ml-1.5 rounded border border-border px-1" title="No first-party file imports this direct dependency">not imported</span>}</p></TD>
                 <TD className="max-w-xs truncate font-mono text-xs text-muted" title={f.file_path ?? ""}>{f.file_path}{f.line ? `:${f.line}` : ""}</TD>
                 <TD className="text-xs">{f.scanners.join(" + ")}</TD>
                 <TD><Badge tone={f.status === "open" ? "warnings" : f.status === "resolved" ? "ready" : "neutral"}>{f.status.replace("_", " ")}</Badge></TD>

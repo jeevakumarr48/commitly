@@ -22,13 +22,20 @@ Verified on 2026-12-12 in a Linux environment with all five scanners installed, 
 - [x] One-click auto-fix: preview, patch download, verify by rescan (0 introduced on the sample and on pygoat), GitHub PR (tested with a stubbed GitHub API; not yet run against GitHub)
 - [x] Security trends: score over time, introduced vs fixed, mean time to fix (tested; checked in the browser)
 
+**Visibility features**
+- [x] External worker processes with an atomic database queue and cross-process live events (tested; benchmarked with 1, 2 and 4 workers)
+- [x] Import-level reachability for dependency findings (tested; benchmarked on the sample and pygoat)
+- [x] OWASP Top 10 and CWE Top 25 mapping, with a compliance page and an HTML report (tested; checked in the browser)
+- [x] Pre-commit hook on staged content (tested; run against a real git repository)
+- [x] MIT license, README badges, screenshots and demo GIF
+
 **Security, performance, scale**
 - [x] API keys with admin and viewer roles across REST, downloads and the live stream (tested, and checked in the browser)
 - [x] Parallel scans: 12 scans with 1, 2 and 4 workers, 0 failures after fixing a CVE-insert race
 - [x] Benchmarks reproducible from `benchmarks/`
 
 **Quality**
-- [x] Backend 63/63, frontend 12/12, lint, type check, production build
+- [x] Backend 69/69, frontend 12/12, lint, type check, production build
 - [x] README with installation, architecture, security and privacy, AI disclosure, demo script
 
 ## Not done / not verified

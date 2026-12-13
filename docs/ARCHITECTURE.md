@@ -66,11 +66,30 @@ Each completed non-PR scan stores a posture snapshot (score, release status, ope
 
 PR scans never move the trend.
 
+## Reachability (import level)
+`engine/reachability.py` indexes the repository's own Python and JavaScript/TypeScript import statements by parsing text, never executing anything. It skips `node_modules`, virtualenvs and build output. Each dependency finding then gets one of three labels:
+* **imported**: first-party code imports the package. This is evidence; +0.5 risk, with the importing files listed.
+* **not imported**: a *direct* dependency that nothing imports. It may be unused, or loaded indirectly by a framework or CLI tool; −1.5 risk. It is still listed.
+* **not determined**: transitive packages and unsupported ecosystems. No claim is made.
+
+Distribution names are mapped to import names where they differ (`pyyaml` → `yaml`, `pillow` → `PIL`, …). This is not call-graph analysis, and every factor says so.
+
+## Compliance mapping
+`engine/compliance.py` maps each open finding to an OWASP Top 10 (2021) category:
+* first by its CWE ids, using OWASP's published CWE lists;
+* otherwise by finding type: dependency/container → A06, IaC → A05, secret → A07.
+
+Findings that fit neither are reported as unmapped, never forced into a category. It also counts CWE Top 25 (2024) occurrences. `GET /api/compliance/owasp` returns the data, and `/owasp/report.html` an escaped, printable report. A category is FAIL with open critical/high findings, WARN with only lower ones, PASS with none.
+
+## Pre-commit hook
+`app/precommit.py` reads the **index** version of each staged file (`git show :path`), so it checks exactly what will be committed. It runs Gitleaks and Semgrep on a temporary copy of those files and blocks on secrets or critical/high SAST. Secret values are never printed. Commitly writes the hook only if no other hook is already there.
+
 ## Concurrency and scale
 * Scans run in a bounded `ThreadPoolExecutor`. Scanners are separate processes, so parallel scans use multiple cores. Only one scan per repository runs at a time (HTTP 409 otherwise; webhooks answer `busy`).
 * SQLite runs in WAL mode with `busy_timeout`. Shared rows such as the global CVE table are written with `INSERT … ON CONFLICT DO NOTHING`, which is safe under parallel scans on SQLite and PostgreSQL. A race found by the scale test was fixed this way.
 * Measured with 12 queued scans on 4 cores: 8.6 scans/min with 1 worker, 15.1 with 2, 21.7 with 4, and 0 failures (`benchmarks/run_scale.py`).
-* Next steps for larger fleets: PostgreSQL, a Redis event bus, and running scan workers as separate processes behind a queue. The orchestrator already persists all state, so it can be moved behind a queue without changes.
+* **External workers** (`SF_WORKER_MODE=external`, `python -m app.worker`). The API only inserts `queued` scans. Each worker claims the oldest queued scan whose repository is idle with one atomic `UPDATE … WHERE status='queued' … RETURNING id`, so two workers can never take the same scan and a repository never runs two scans at once. Workers write their progress events to an `event_log` table. The API tails it every 200 ms into the in-memory bus, so live dashboards work unchanged. Rows older than an hour are pruned. A worker that dies leaves its scan `running`; the next worker to start marks scans running far beyond the timeout as failed. Measured with 12 scans: 11.9 scans/min with 1 worker process, 21.2 with 2, 28.1 with 4, with 0 failures and all 12 completion events delivered live (`benchmarks/run_workers.py`).
+* Next steps for larger fleets: PostgreSQL (the claim query is standard SQL), and Redis pub/sub in place of the event table.
 
 ## Access control
 `SF_API_KEYS="name:admin:secret,name:viewer:secret"` enables bearer-token authentication on every `/api/*` route except `/api/health` and the webhook, which uses HMAC instead.

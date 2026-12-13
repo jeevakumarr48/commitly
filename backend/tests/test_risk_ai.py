@@ -39,7 +39,7 @@ def test_context_changes_score_but_low_stays_low():
 
 def test_dependency_never_claims_reachability():
     _, _, factors = score_finding(_finding(category="dependency", cwe=[], cve="CVE-1", fixed_version="2.0"), REPO)
-    r = next(f for f in factors if f["factor"] == "Reachability not analyzed")
+    r = next(f for f in factors if f["factor"] == "Reachability not determined")  # no source index given
     assert r["delta"] == 0 and r["kind"] == "inferred"
 
 

@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api import audit_logs, autofix, dashboard, demo, events, findings, policies, repositories, scans, supply_chain, webhooks
+from .api import audit_logs, autofix, compliance, dashboard, demo, events, findings, policies, repositories, scans, supply_chain, webhooks
 from .auth import AuthMiddleware
 from .config import get_settings
 from .database import SessionLocal, init_db
@@ -23,7 +23,14 @@ async def lifespan(_: FastAPI):
     with SessionLocal() as db:
         recover_interrupted(db)
         seed_default_policies(db)
+    relay_task = None
+    if settings.worker_mode == "external":
+        import asyncio
+        from .events import relay
+        relay_task = asyncio.create_task(relay())
     yield
+    if relay_task:
+        relay_task.cancel()
 
 
 app = FastAPI(title="Commitly API", version="0.1.0", lifespan=lifespan,
@@ -43,8 +50,14 @@ async def unhandled(request: Request, exc: Exception):
 @app.get("/api/health", tags=["system"])
 def health():
     from .ai.service import provider_status
-    return {"status": "ok", "app": settings.app_name, "ai_provider": provider_status()["active"]}
+    from sqlalchemy import func, select
+    from .models import ScanJob
+    with SessionLocal() as db:
+        queued = db.scalar(select(func.count()).select_from(ScanJob).where(ScanJob.status == "queued"))
+        running = db.scalar(select(func.count()).select_from(ScanJob).where(ScanJob.status == "running"))
+    return {"status": "ok", "app": settings.app_name, "ai_provider": provider_status()["active"],
+            "worker_mode": settings.worker_mode, "queue": {"queued": queued, "running": running}}
 
 
-for r in (events.router, autofix.router, webhooks.router, demo.router, policies.router, supply_chain.router, findings.router, scans.router, repositories.router, dashboard.router, audit_logs.router):
+for r in (events.router, autofix.router, compliance.router, webhooks.router, demo.router, policies.router, supply_chain.router, findings.router, scans.router, repositories.router, dashboard.router, audit_logs.router):
     app.include_router(r)

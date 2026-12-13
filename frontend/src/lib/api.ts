@@ -166,6 +166,8 @@ export type Finding = {
   last_seen_at: string;
   resolved_at: string | null;
   is_demo: boolean;
+  reachability?: "imported" | "not_imported" | "unknown" | null;
+  owasp?: string | null;
 };
 
 export type RiskFactor = { factor: string; delta: number; kind: "evidence" | "context" | "inferred"; detail: string };
@@ -240,3 +242,8 @@ export type AutoFix = {
   files_changed: string[]; diff: string; fixes_findings: number;
   can_open_pr: boolean; pr_unavailable_reason: string | null;
 };
+
+export type OwaspCategory = { id: string; name: string; open: number; status: "pass" | "warn" | "fail"; by_severity: Record<Severity, number>;
+  findings: { id: string; title: string; severity: Severity; file: string | null; line: number | null; cwe: string[]; risk_score: number | null }[] };
+export type OwaspReport = { standard: string; categories: OwaspCategory[]; cwe_top25: { cwe: string; rank: number; open: number }[];
+  unmapped: { id: string; title: string }[]; total_open: number; mapped_by: { cwe: number; category: number }; categories_clear: number };

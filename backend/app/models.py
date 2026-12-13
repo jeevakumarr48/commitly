@@ -291,3 +291,14 @@ class Notification(TimestampMixin, Base):
     body: Mapped[str | None] = mapped_column(Text)
     link: Mapped[str | None] = mapped_column(String(500))
     read: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class EventLog(Base):
+    """Cross-process event relay: scan workers in other processes append here, the API tails it into the
+    in-memory bus that feeds Server-Sent Events. Rows are pruned after an hour."""
+    __tablename__ = "event_log"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    type: Mapped[str] = mapped_column(String(60))
+    repository_id: Mapped[str | None] = mapped_column(String(32))
+    data: Mapped[dict] = mapped_column(JSON, default=dict)

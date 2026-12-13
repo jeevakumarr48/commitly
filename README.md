@@ -1,6 +1,15 @@
 # Commitly
 
+[![CI](https://github.com/jeevakumarr48/commitly/actions/workflows/ci.yml/badge.svg)](https://github.com/jeevakumarr48/commitly/actions/workflows/ci.yml)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
+![Tests](https://img.shields.io/badge/tests-81%20passing-brightgreen)
+![Cost](https://img.shields.io/badge/cost-%240%20·%20self--hosted-0b7a4b)
+
 **Real-time Secure SDLC platform.** Commitly runs the open-source scanners teams already trust, turns their output into one deduplicated, risk-ranked list, and gives every commit, pull request and release a clear, explainable **ship / don't ship** decision, live.
+
+![Commitly: load a project, watch five scanners stream in live, the release is blocked, a pull request is caught by the gate, and findings map to the OWASP Top 10](docs/img/demo.gif)
 
 ```
 commit / PR / upload ─▶ scan (5 scanners) ─▶ normalize ─▶ correlate ─▶ risk-score ─▶ policy gate ─▶ decision
@@ -16,6 +25,12 @@ commit / PR / upload ─▶ scan (5 scanners) ─▶ normalize ─▶ correlate 
 | **Pull request** | Signed GitHub webhook or GitHub Action. **Differential gate:** only issues the PR *introduces* can fail it. Result posted back as a commit status and as SARIF for code scanning |
 | **Release** | Deterministic policies decide Ready / Warnings / Blocked, each decision linked to its evidence |
 | **Operate** | Live dashboard, auto-resolve on rescan, security score trend, audit log export |
+| **Before the commit** | Pre-commit hook blocks staged secrets and critical/high flaws in about 2 seconds |
+| **Comply** | Findings mapped to the OWASP Top 10 (2021) and CWE Top 25, exportable report |
+
+| Overview | Auto-fix | Pull-request gate | OWASP compliance |
+|---|---|---|---|
+| ![Overview](docs/img/overview.jpg) | ![Auto-fix](docs/img/autofix.jpg) | ![PR gate](docs/img/pr.jpg) | ![Compliance](docs/img/compliance.jpg) |
 
 ## Highlights
 
@@ -24,7 +39,10 @@ commit / PR / upload ─▶ scan (5 scanners) ─▶ normalize ─▶ correlate 
 - **Fast:** a full five-scanner scan of the sample takes about 5 s. A rescan of unchanged code reuses results via a content hash (0.04 s). **Incremental PR scans** run only on the files a PR changed and skip scanners whose inputs did not change: 4.9× faster on OWASP pygoat with identical findings and gate result (`benchmarks/run_incremental.py`).
 - **One-click auto-fix:** upgrades vulnerable packages to the lowest version that is actually clean (re-checked against Trivy's database, so it never trades old CVEs for new ones) and applies exact rewrites for known-safe patterns. Preview the diff, download it as a patch, **verify it by a real rescan**, or open a GitHub pull request. On pygoat: 597 findings cleared, 0 introduced (`benchmarks/run_autofix.py`). Secrets and design-level issues are never edited, only listed. Nothing is ever merged.
 - **Security trends:** score after every scan, findings introduced vs fixed per day or week, and mean time to fix overall and by severity, on the Overview and every repository page.
-- **Scalable:** a configurable worker pool. 12 queued scans: 8.6 scans/min with 1 worker, 21.7 with 4, zero failures, API p95 under 53 ms during the load (`benchmarks/run_scale.py`).
+- **Scalable:** a configurable in-process worker pool, or **separate worker processes** (`python -m app.worker`, `SF_WORKER_MODE=external`) that claim scans from a database queue atomically, on one machine or several. 12 scans with 4 worker processes: 28.1 scans/min, 0 failures, and every live event still reached the dashboard (`benchmarks/run_workers.py`).
+- **Reachability-aware:** a vulnerable package your code actually imports ranks higher, and a direct dependency nothing imports ranks lower. It is never hidden. On pygoat this moved 52 of 203 critical/high dependency findings down (`benchmarks/run_insights.py`).
+- **Compliance:** every finding is mapped to the OWASP Top 10 (2021) and CWE Top 25 (2024), with an exportable HTML report.
+- **Pre-commit hook:** `python -m app.cli install-hook` blocks commits that add secrets or critical/high flaws, scanning only the staged content (2.6 s for all 462 files of pygoat).
 - **Secure by design:**
   - Optional API keys with admin and viewer roles.
   - HMAC-verified webhooks with replay protection.
@@ -96,6 +114,10 @@ python -m app.cli scan /path/to/pr-head --baseline /path/to/main --json result.j
 ```
 Exit code 0 means pass, 1 means the gate failed, 2 means a scan error.
 
+**Option D: before the commit even exists.** Run `python -m app.cli install-hook /path/to/your/repo` from `backend/`. Every `git commit` then scans only the staged content with Gitleaks and Semgrep. The commit is blocked on any secret or critical/high flaw. Secret values are never printed. An existing non-Commitly hook is never overwritten. To bypass once on purpose: `git commit --no-verify`.
+
+**Scaling out:** set `SF_WORKER_MODE=external` on the API and start any number of workers (`cd backend && python -m app.worker --concurrency 2`), on the same machine or others sharing the database. Workers claim scans with one atomic update, never run two scans of the same repository at once, and relay progress events back to the live dashboard.
+
 ## Configuration
 
 All settings are `SF_*` environment variables. See [backend/.env.example](backend/.env.example). `.env` is git-ignored.
@@ -108,6 +130,7 @@ All settings are `SF_*` environment variables. See [backend/.env.example](backen
 | `SF_INCREMENTAL_PR_SCANS` | true | Scan only the files a PR changed |
 | `SF_PR_MAX_NEW_HIGH` | 0 | New high findings a PR may introduce |
 | `SF_MAX_CONCURRENT_SCANS` | 1 | Worker pool size (4 measured as the best fit on a 4-core machine) |
+| `SF_WORKER_MODE` | inprocess | `external`: the API only queues scans; run `python -m app.worker` processes to execute them |
 | `SF_DATABASE_URL` | `sqlite:///./commitly.db` | `postgresql+psycopg://…` for PostgreSQL |
 | `SF_SCAN_TIMEOUT_SECONDS` | 300 | Per-scanner timeout |
 | `SF_MAX_UPLOAD_MB` / `SF_MAX_EXTRACTED_MB` | 50 / 300 | Upload and zip-bomb limits |
@@ -117,7 +140,7 @@ All settings are `SF_*` environment variables. See [backend/.env.example](backen
 
 ## Evidence
 
-- **Tests:** 63 backend tests (pytest) and 12 frontend tests (vitest), plus lint, type check and production build. Scanner-dependent tests skip rather than fake results when a scanner is missing.
+- **Tests:** 69 backend tests (pytest) and 12 frontend tests (vitest), plus lint, type check and production build. Scanner-dependent tests skip rather than fake results when a scanner is missing.
   ```bash
   cd backend && python -m pytest -q
   cd frontend && npm test && npm run lint && npx tsc --noEmit && npm run build

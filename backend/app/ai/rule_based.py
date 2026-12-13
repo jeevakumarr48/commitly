@@ -226,12 +226,12 @@ def _analyze_dependency(f, repo) -> AnalysisOutput:
         explanation=f"`{f.package_name}` {f.package_version} (declared in `{f.file_path}`) is affected by {f.cve}: {f.title.split(': ', 1)[-1]}",
         why_it_matters="Vulnerable dependencies run with your application's privileges; a published CVE gives attackers a documented starting point.",
         exploitation_scenario="Exploitation requires the application to use the vulnerable functionality of this package. "
-                              "Commitly did not analyze whether that code path is reachable.",
+                              + _reach_text(f),
         severity_justification=_sev_just(f), remediation=fix,
         secure_coding_recommendation="Pin dependencies with a lockfile, update regularly, and gate merges on known-vulnerable versions.",
         confidence=conf, evidence=[f"Trivy matched {f.package_name}@{f.package_version} to {f.cve} in `{f.file_path}`"]
         + (["Fixed version published by the advisory"] if f.fixed_version else []),
-        limitations=["Reachability not analyzed.", "Advisory text comes from the scanner's database, not verified independently."])
+        limitations=["Reachability is import-level only: no call-graph analysis.", "Advisory text comes from the scanner's database, not verified independently."])
 
 
 # ------------------------------------------------------------------ remediation
@@ -287,6 +287,13 @@ def _remediate_dependency(f, source_line):
 def _diff(path: str, line_no: int | None, old: str, new: str) -> str:
     n = line_no or 1
     return f"--- a/{path}\n+++ b/{path}\n@@ -{n},1 +{n},1 @@\n-{old}\n+{new}\n"
+
+
+def _reach_text(f) -> str:
+    r = next((x for x in (f.risk_factors or []) if x.get("factor") in ("Imported by your code", "Not imported by your code")), None)
+    if not r:
+        return "Commitly could not determine whether your code uses this package."
+    return r["detail"] + "."
 
 
 def line_fix(f, line: str) -> str | None:

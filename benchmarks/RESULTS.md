@@ -181,12 +181,41 @@ Each project was scanned, the auto-fix change set was built, and the change set 
 - **An engineering issue the benchmark found.** The first version upgraded each package to the lowest version that fixed its known advisories. On pygoat that rescan introduced 22 findings (for example Django 5.2.17 and cryptography 48.0.1 have newer advisories of their own), the same effect as Table 8 row 3. Auto-fix now re-checks every bumped Python manifest against Trivy's local database and moves forward until the target is clean (up to 3 rounds). After the change: 0 introduced and the gate passes.
 - Secrets and design-level issues (SQL injection, transitive dependencies) are never edited. They are listed as "needs a human" with the reason: 19 items on the sample, 40 on pygoat.
 
+## Table 11. External worker processes (`run_workers.py`)
+
+12 distinct copies of the sample were queued through a real API server running in `SF_WORKER_MODE=external`. K separate `python -m app.worker` processes (concurrency 1 each) drained the database queue. A live SSE client counted `scan.finished` events relayed from the workers. Each K used a fresh database, on a 4-core machine.
+
+| Worker processes | Total | Scans/min | Completed | Live completion events | API p50 / p95 |
+|---|---|---|---|---|---|
+| 1 | 60.4 s | 11.9 | 12 / 12 | 12 / 12 | 15.9 / 33.1 ms |
+| 2 | 33.9 s | 21.2 | 12 / 12 | 12 / 12 | 15.6 / 27.2 ms |
+| 4 | 25.6 s | 28.1 | 12 / 12 | 12 / 12 | 31.9 / 75.7 ms |
+
+Throughput rose 2.4× from 1 to 4 processes, with no failures and no lost live events. It is higher than the in-process pool in Table 6 (21.7 scans/min with 4 threads), because each worker has its own interpreter. With 4 scanners competing for 4 cores, API latency rises but stays under 80 ms at p95.
+
+## Table 12. Reachability, OWASP mapping and pre-commit (`run_insights.py`)
+
+| Measure | vulnerable-shop (sample) | pygoat (OWASP) |
+|---|---|---|
+| Open dependency findings | 39 | 572 |
+| Imported by first-party code / direct but not imported / not determined | 6 / 21 / 12 | 273 / 299 / 0 |
+| Dependency findings in the critical/high risk bands: before → after reachability | 18 → 14 | 203 → 151 |
+| OWASP categories failing (open critical/high) | A03 A04 A05 A06 A07 A08 | A01 A02 A03 A04 A06 A07 A08 |
+| Categories clear | 2 of 10 | 1 of 10 |
+| Findings mapped by CWE / by type / unmapped | 32 / 35 / 0 | 259 / 430 / 0 |
+| CWE Top 25 weaknesses present | 9 | 20 |
+| Pre-commit hook: whole project staged as one commit | 9 files, 1.6 s, blocked (9 issues) | 462 files, 2.6 s, blocked (42 issues) |
+
+- **Reachability changes priority; it never hides anything.** On pygoat, 52 dependency findings left the critical/high bands, because the vulnerable package is a direct dependency that no first-party file imports.
+- **Its main limit.** A package loaded only by a framework is labeled "not imported" even though it runs. For example, Jinja2 is used by Flask without being imported. The label says so.
+- **Pre-commit sees only the index.** The hook scans the index (what will be committed), so its time grows with the size of the change, not the repository.
+
 ## Test suite
-- **Backend:** 63 tests (pytest). The tests cover:
+- **Backend:** 69 tests (pytest). The tests cover:
   - webhook signature and replay;
   - push and PR flows, and the read-only guarantee for PR scans;
   - incremental plans;
   - auto-fix, including a stubbed GitHub API that proves a PR is opened and nothing is merged or pushed to the default branch;
-  - trends;
+  - trends, external workers (atomic claims, cross-process events), reachability, OWASP mapping and the pre-commit hook;
   - the CLI, SARIF, API-key roles and the event bus.
 - **Frontend:** 12 tests (vitest), plus lint, type check and production build.
