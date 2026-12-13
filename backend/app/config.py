@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     frontend_proxy: str = ""  # e.g. http://127.0.0.1:3000
     # Public demo: load the sample on first start; refuse destructive or resource-heavy actions from strangers.
     public_demo: bool = False
+    demo_live_scans: bool = True  # false: public demo serves results baked at build time (app.demo_seed), no new scans
     database_url: str = "sqlite:///./commitly.db"
     cors_origins: str = "http://localhost:3000"
     data_dir: Path = Path("./data")

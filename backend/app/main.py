@@ -70,6 +70,9 @@ async def public_demo_guard(request: Request, call_next):
         if (m == "DELETE" or (m, p) in _DEMO_BLOCKED or (m in ("PUT", "PATCH") and p.startswith("/api/policies"))
                 or p.endswith("/upload") or p.endswith("/autofix/pull-request") or p.endswith("/container-scan")):
             return JSONResponse(status_code=403, content={"detail": "Disabled in the public demo. Run Commitly yourself to use this (see the README)."})
+        if not settings.demo_live_scans and m == "POST" and (p.endswith("/scan") or p.startswith("/api/demo/") or p.endswith("/autofix/verify")):
+            return JSONResponse(status_code=403, content={"detail": "Live scans are off on this free demo host (512 MB). The results shown were "
+                                                                    "produced by the real scanners when the demo was built. Run Commitly yourself to scan (see the README)."})
     return await call_next(request)
 
 

@@ -1,0 +1,10 @@
+# Render Blueprint for the free public demo (New > Blueprint, pick this repo). Free plan: 512 MB, sleeps when idle.
+services:
+  - type: web
+    name: commitly
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: false
