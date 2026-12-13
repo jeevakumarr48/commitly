@@ -25,6 +25,8 @@ async def lifespan(_: FastAPI):
         seed_default_policies(db)
     if settings.public_demo:
         _seed_public_demo()
+    import threading
+    threading.Thread(target=_warm_scanner_versions, daemon=True).start()  # first Settings visit is then instant
     relay_task = None
     if settings.worker_mode == "external":
         import asyncio
@@ -40,6 +42,19 @@ app = FastAPI(title="Commitly API", version="0.1.0", lifespan=lifespan,
 app.add_middleware(AuthMiddleware)  # inner: CORS (added next) wraps it, so 401/403 still carry CORS headers
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=False,
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "Authorization"])
+
+
+def _warm_scanner_versions() -> None:
+    """Probe scanner versions once in the background (each probe can take seconds on a small host); results are cached."""
+    from concurrent.futures import ThreadPoolExecutor
+    from .scanners import ALL_ADAPTERS
+    paths = settings.scanner_paths()
+    adapters = [cls(paths.get(name)) for name, cls in ALL_ADAPTERS.items()]
+    try:
+        with ThreadPoolExecutor(len(adapters) or 1) as ex:
+            list(ex.map(lambda a: a.version() if a.available() else None, adapters))
+    except Exception:  # noqa: BLE001 - best effort only
+        log.debug("scanner version warm-up failed", exc_info=True)
 
 
 def _seed_public_demo() -> None:

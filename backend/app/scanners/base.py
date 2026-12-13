@@ -182,7 +182,7 @@ EXCLUDE_GLOBS = sorted(SKIP_DIRS - {".git"})
 def _probe_version(exe: str, args: tuple[str, ...]) -> str | None:
     """Cached per process: the binary does not change between scans, and a probe can take seconds."""
     try:
-        out = subprocess.run([exe, *args], capture_output=True, text=True, timeout=30, env=minimal_env())
+        out = subprocess.run([exe, *args], capture_output=True, text=True, timeout=90, env=minimal_env())
         text = (out.stdout or out.stderr).strip().splitlines()
         return text[0][:80] if text else None
     except (OSError, subprocess.TimeoutExpired):

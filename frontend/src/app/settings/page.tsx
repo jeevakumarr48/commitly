@@ -32,6 +32,7 @@ export default function SettingsPage() {
         </CardContent></Card>
       )}
       {!readOnly && <ApiKeyCard />}
+      {!scanners && <Card className="mt-6"><CardHeader><CardTitle>Scanners</CardTitle></CardHeader><CardContent><Loading /></CardContent></Card>}
       {scanners && (
         <Card className="mt-6"><CardHeader><CardTitle>Scanners</CardTitle></CardHeader><CardContent>
           <p className="mb-3 text-xs text-muted">Detected on the backend host. Unavailable scanners are skipped and reported as such; Commitly never invents their results.
