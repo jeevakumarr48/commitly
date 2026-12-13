@@ -210,12 +210,28 @@ Throughput rose 2.4× from 1 to 4 processes, with no failures and no lost live e
 - **Its main limit.** A package loaded only by a framework is labeled "not imported" even though it runs. For example, Jinja2 is used by Flask without being imported. The label says so.
 - **Pre-commit sees only the index.** The hook scans the index (what will be committed), so its time grows with the size of the change, not the repository.
 
+## Table 13. License compliance (`run_licenses.py`)
+
+| Measure | vulnerable-shop (sample) | sample + 2 risky packages | pygoat (OWASP) |
+|---|---|---|---|
+| Packages in the dependency inventory | 57 | 59 | 119 |
+| License evidence, offline (scanner metadata only) | 53 (93.0%) | 55 (93.2%) | 0 (0%) |
+| License evidence with registry lookup | 57 (100%) | 59 (100%) | 119 (100%) |
+| Registry lookup time, cold cache | 0.09 s (4 packages) | cached | 2.45 s (119 packages) |
+| Packages needing attention | 0 | 2: ag-grid-enterprise ("Commercial", proprietary), ckeditor5 (GPL-2.0-or-later) | 1: certifi (MPL-2.0, weak copyleft, low) |
+| License effect on the release | none | Blocked by "network-copyleft and non-open licenses"; GPL needs approval | none (weak copyleft is informational) |
+
+- **Why the lookup matters.** Trivy reads licenses from npm lockfiles but not from `requirements.txt`, so Python projects start with almost no license evidence. Unknown is never treated as permissive: it is shown as a coverage gap.
+- **The risky packages are real.** The third column adds two published npm packages with the licenses their registry pages declare; nothing is made up.
+- **PR gate.** `tests/test_licenses.py` scans a base branch with a GPL package, then a PR that adds an AGPL package. The gate fails on the AGPL package only; the existing GPL package is not "new".
+
 ## Test suite
-- **Backend:** 71 tests (pytest). The tests cover:
+- **Backend:** 101 tests (pytest). The tests cover:
   - webhook signature and replay;
   - push and PR flows, and the read-only guarantee for PR scans;
   - incremental plans;
   - auto-fix, including a stubbed GitHub API that proves a PR is opened and nothing is merged or pushed to the default branch;
   - trends, external workers (atomic claims, cross-process events), reachability, OWASP mapping and the pre-commit hook;
+  - license compliance: 23 SPDX normalization cases, registry lookup (input validation, caching), policies and the PR gate;
   - the CLI, SARIF, API-key roles and the event bus.
 - **Frontend:** 12 tests (vitest), plus lint, type check and production build.

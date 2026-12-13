@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { toast } from "sonner";
 import { Container, Download, Search } from "lucide-react";
 import { api, download, fetcher, type Page, type Repository } from "@/lib/api";
+import { LicenseCompliance } from "@/components/license-compliance";
 import { PageHeader } from "@/components/page-header";
 import { RepoSelect } from "@/components/repo-select";
 import { Stat } from "@/components/stat";
@@ -41,7 +42,7 @@ export function SupplyChain() {
 
   return (
     <>
-      <PageHeader title="Supply Chain Security" subtitle="Dependency inventory (Trivy), SBOM (Syft) and container images. Only scanner-reported data is shown."
+      <PageHeader title="Supply Chain Security" subtitle="Dependency inventory (Trivy), SBOM (Syft) and container images, with license compliance. Only scanner- or registry-reported data is shown."
         actions={<RepoSelect value={repoId} allowAll={false} onChange={(v) => router.replace(`/supply-chain?repository_id=${v}`)} className="w-56" />} />
       {!repoId && <Card><Empty title="No repositories yet" hint="Upload a repository and scan it to build an inventory." /></Card>}
       {error && <ErrorState error={error} />}{isLoading && <Loading />}
@@ -60,6 +61,8 @@ export function SupplyChain() {
               </div></Card>
           </div>
 
+          <LicenseCompliance repoId={repoId} />
+
           <Card>
             <div className="flex flex-wrap items-center gap-3 border-b border-border p-3">
               <Search className="size-4 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter packages…" className="max-w-xs" />
@@ -76,12 +79,7 @@ export function SupplyChain() {
                     <TD className="font-mono text-[11px] text-muted">{d.manifest}</TD></TR>))}</tbody></Table>)}
           </Card>
 
-          <div className="grid gap-6 lg:grid-cols-3">
-            <Card><CardHeader><CardTitle>Licenses (SBOM)</CardTitle></CardHeader><CardContent>
-              {Object.keys(data.license_summary).length === 0 ? <p className="text-sm text-muted">No license data reported.</p> :
-                <ul className="space-y-1 text-sm">{Object.entries(data.license_summary).slice(0, 12).map(([l, n]) => (
-                  <li key={l} className="flex justify-between"><span className="truncate">{l}</span><span className="tabular-nums text-muted">{n}</span></li>))}</ul>}
-            </CardContent></Card>
+          <div className="grid gap-6 lg:grid-cols-2">
             <Card><CardHeader><CardTitle>Changes since previous scan</CardTitle></CardHeader><CardContent className="text-sm">
               {!changes?.available ? <p className="text-muted">{changes?.reason ?? "—"}</p> : <>
                 <p className="text-xs text-muted">{changes.added.length} added · {changes.removed.length} removed · {changes.changed.length} version changes</p>

@@ -144,6 +144,18 @@ def run_scan(scan_id: str, force: bool = False) -> None:
                              for f in sorted(outcome.result.findings, key=lambda f: _SEV_ORDER.get(f.severity, 9))[:5]]
                     if outcome.status == "succeeded" else [], error=(outcome.error or "")[:200] or None)
 
+        # 3b. License compliance from the dependency inventory (Trivy; Syft when Trivy did not run)
+        lic_src = deps or [("syft", c) for c in components if c.type == "library"]
+        lic_stats = {"registry_filled": 0, "lookup_enabled": settings.license_lookup}
+        if lic_src:
+            from . import licenses
+            lic_stats["registry_filled"] = licenses.enrich(lic_src, settings.license_lookup)
+            lic_findings = licenses.findings_for(lic_src)
+            lic_stats["risky"] = len(lic_findings)
+            findings += lic_findings
+            succeeded.add("license")
+        scan.summary = {**(scan.summary or {}), "licenses": lic_stats}
+
         if is_pr:
             _finish_pull_request(db, repo, scan, src, findings, succeeded, plan)
             return
@@ -155,13 +167,14 @@ def run_scan(scan_id: str, force: bool = False) -> None:
                               license=", ".join(c.licenses)[:200] or None, manifest_path=c.manifest_path,
                               direct=(c.type == "direct") if c.type else None, source=name,
                               vulnerability_count=vuln_counts.get(f"{c.name}@{c.version}", 0)))
+        dep_lic = {(c.name, c.version): c.licenses for _, c in deps if c.licenses}
         for c in components:
             db.add(SBOMComponent(repository_id=repo.id, scan_id=scan.id, name=(c.name or "?")[:300], version=c.version,
-                                 purl=c.purl, type=c.type, licenses=c.licenses or None))
+                                 purl=c.purl, type=c.type, licenses=c.licenses or dep_lic.get((c.name, c.version)) or None))
 
         ran = [e for e in scan.executions if e.status != "unavailable"]
         scan.status = "failed" if not succeeded else ("completed" if all(e.status == "succeeded" for e in ran) else "partial")
-        scan.summary = {**stats, "scanners_succeeded": sorted(succeeded), "artifacts": artifacts,
+        scan.summary = {**stats, "scanners_succeeded": sorted(succeeded), "artifacts": artifacts, "licenses": lic_stats,
                         "dependencies": len(deps), "sbom_components": len(components)}
         scan.finished_at = repo.last_scan_at = utcnow()
         _post_process(db, repo, scan)

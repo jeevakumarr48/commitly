@@ -17,6 +17,7 @@ PARAM_RULES = {
     "max_risk": {"min_risk_score": (int, float), "max_count": int},
     "required_scanners": {"scanners": list},
     "prohibited_licenses": {"licenses": list},
+    "license_categories": {"categories": list},
 }
 
 
@@ -30,6 +31,10 @@ def _validate_params(rule_type: str, params: dict) -> dict:
             raise HTTPException(422, f"Parameter {k} has the wrong type")
     if "severities" in params and not set(params["severities"]) <= set(engine.SEV):
         raise HTTPException(422, "severities must be among " + ", ".join(engine.SEV))
+    if rule_type == "license_categories":
+        from ..engine.licenses import RISKY
+        if not params.get("categories") or not set(params["categories"]) <= set(RISKY):
+            raise HTTPException(422, "categories must be a non-empty list among " + ", ".join(RISKY))
     if params.get("max_count", 0) < 0:
         raise HTTPException(422, "max_count must be ≥ 0")
     return params

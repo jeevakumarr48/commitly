@@ -19,7 +19,7 @@ Commitly handles source code and secrets, so it is designed to keep both on the 
 - GitHub commit statuses, only if `SF_GITHUB_TOKEN` is set.
 - An auto-fix pull request, only if `SF_GITHUB_TOKEN` is set and an admin clicks **Open pull request**. It writes to a new `commitly/autofix-*` branch, skips any file that changed on GitHub since the scan, and never merges or writes to the default branch.
 
-Semgrep runs with `--metrics=off` and offline rules. No telemetry is collected by Commitly.
+Semgrep runs with `--metrics=off` and offline rules. No telemetry is collected by Commitly. License lookups (`SF_LICENSE_LOOKUP`, off by default) send only package names and versions from the dependency inventory to pypi.org and registry.npmjs.org; names are validated and URL-encoded, and no source code leaves the host.
 
 ### What is sent to the Claude API (only when enabled and requested)
 The minimum needed to explain one finding:

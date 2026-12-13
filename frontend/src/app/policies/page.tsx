@@ -22,6 +22,7 @@ const ACTION_TONE = { block: "blocked", warn: "warnings", require_approval: "inf
 const DEFAULT_PARAMS: Record<string, object> = {
   max_findings: { severities: ["critical"], max_count: 0 }, max_risk: { min_risk_score: 65, max_count: 0 },
   required_scanners: { scanners: ["semgrep", "gitleaks"] }, prohibited_licenses: { licenses: ["AGPL-3.0"] },
+  license_categories: { categories: ["network-copyleft", "proprietary"] },
 };
 
 function parseParams(text: string): Record<string, unknown> | null {

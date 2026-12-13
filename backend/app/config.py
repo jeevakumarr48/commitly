@@ -32,7 +32,8 @@ class Settings(BaseSettings):
     github_webhook_secret: str = ""  # required to accept GitHub webhooks (HMAC-SHA256)
     github_token: str = ""  # optional: post a commit status on scanned pull requests (repo:status scope)
     pr_max_new_high: int = 0
-    incremental_pr_scans: bool = True  # PR scans cover only changed files and the scanners those files need  # PR gate: how many NEW high findings a pull request may introduce
+    incremental_pr_scans: bool = True  # PR scans cover only changed files and the scanners those files need
+    license_lookup: bool = False  # fill missing licenses from PyPI / npm registries (network; off keeps scans offline)
     risk_weights: str = ""  # JSON overrides for engine.risk.DEFAULT_WEIGHTS
     enabled_scanners: str = "semgrep,gitleaks,trivy,checkov,syft"
     semgrep_config: str = ""  # empty = bundled offline rules; "auto" or "p/default" uses the Semgrep registry

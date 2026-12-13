@@ -49,6 +49,8 @@ def report(findings: list) -> dict:
     cats = {k: {"id": k, "name": v, "open": 0, "by_severity": dict.fromkeys(SEV, 0), "findings": []} for k, v in OWASP_2021.items()}
     unmapped, top25, mapped_by = [], {}, {"cwe": 0, "category": 0}
     for f in findings:
+        if f.category == "license":
+            continue  # legal obligations, not a security weakness: covered by the license policies instead
         k, how = owasp_for(f)
         item = {"id": f.id, "title": f.title[:200], "severity": f.severity, "file": f.file_path, "line": f.line,
                 "cwe": f.cwe or [], "risk_score": f.risk_score}

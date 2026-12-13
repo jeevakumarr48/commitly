@@ -186,7 +186,7 @@ class PatchDecision(BaseModel):
     decision: Literal["approved", "rejected"]
 
 
-RuleType = Literal["max_findings", "max_risk", "no_secrets", "require_sbom", "require_scan_complete", "required_scanners", "prohibited_licenses"]
+RuleType = Literal["max_findings", "max_risk", "no_secrets", "require_sbom", "require_scan_complete", "required_scanners", "prohibited_licenses", "license_categories"]
 Action = Literal["block", "warn", "require_approval"]
 
 

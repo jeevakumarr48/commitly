@@ -70,6 +70,8 @@ def fingerprint(repo_id: str, f: NormalizedFinding, line_text: str | None) -> st
     code_h = hashlib.sha256(code.encode()).hexdigest()[:16]
     if f.category == "dependency":
         key = f"dep|{f.cve or f.rule_id}|{f.package_name}|{f.package_version}|{f.file_path}"
+    elif f.category == "license":  # version bumps keep the same finding; a license change is a new one
+        key = f"lic|{f.rule_id}|{f.package_name}|{f.file_path}"
     elif f.category == "secret":
         key = f"secret|{f.file_path}|{code_h}"
     elif f.category == "iac":
@@ -219,6 +221,9 @@ def pr_gate(diff: dict, max_new_high: int = 0) -> dict:
         reasons.append(f"{crit} new critical finding(s)")
     if secrets:
         reasons.append(f"{secrets} new exposed secret(s)")
+    lic = sum(1 for x in items if x["category"] == "license" and x["severity"] in ("critical", "high"))
+    if lic:
+        reasons.append(f"{lic} new dependency with a network-copyleft, source-available or proprietary license")
     if high > max_new_high:
         reasons.append(f"{high} new high finding(s); limit {max_new_high}")
     return {"result": "fail" if reasons else "pass", "reasons": reasons or ["No new critical, high or secret findings"]}

@@ -23,7 +23,8 @@ RULE_TYPES = {
     "require_sbom": "Fail when the latest scan produced no SBOM",
     "require_scan_complete": "Fail when the latest source scan did not complete with all scanners",
     "required_scanners": "Fail when listed scanners did not succeed in the latest source scan",
-    "prohibited_licenses": "Fail when a dependency uses a listed license (only when license evidence exists)",
+    "prohibited_licenses": "Fail when a dependency uses a listed SPDX license (only when license evidence exists)",
+    "license_categories": "Fail when an open license finding falls into a listed category (e.g. network-copyleft)",
 }
 
 DEFAULT_POLICIES = [
@@ -41,15 +42,37 @@ DEFAULT_POLICIES = [
     dict(key="prohibited-licenses", name="Block prohibited licenses", rule_type="prohibited_licenses", action="block",
          params={"licenses": ["AGPL-3.0", "AGPL-3.0-only", "AGPL-3.0-or-later", "SSPL-1.0"]},
          description="Copyleft licenses incompatible with distribution. Evaluated only when license data exists."),
+    *(LICENSE_DEFAULTS := [
+        dict(key="license-block-network-copyleft", name="Block network-copyleft and non-open licenses", rule_type="license_categories",
+             action="block", params={"categories": ["network-copyleft", "source-available", "proprietary"]},
+             description="AGPL/SSPL force source release for SaaS; source-available and proprietary packages restrict use."),
+        dict(key="license-review-copyleft", name="Review strong-copyleft licenses", rule_type="license_categories",
+             action="require_approval", params={"categories": ["strong-copyleft"]},
+             description="GPL-family dependencies need a legal/security owner to confirm how the software is distributed."),
+    ]),
 ]
 
 
 def seed_default_policies(db: Session) -> None:
     if db.scalar(select(Policy.id).limit(1)):
+        _add_license_defaults(db)
         return
     for p in DEFAULT_POLICIES:
         db.add(Policy(**p))
     audit.record(db, "policy.defaults_seeded", "policy", details={"count": len(DEFAULT_POLICIES)})
+    db.commit()
+
+
+def _add_license_defaults(db: Session) -> None:
+    """Existing installs get the license policies once; a later delete by the user is respected."""
+    from ..models import AuditLog
+    if db.scalar(select(AuditLog.id).where(AuditLog.action == "policy.license_defaults_added").limit(1)):
+        return
+    have = set(db.scalars(select(Policy.key)))
+    added = [p for p in LICENSE_DEFAULTS if p["key"] not in have]
+    for p in added:
+        db.add(Policy(**p))
+    audit.record(db, "policy.license_defaults_added", "policy", details={"keys": [p["key"] for p in added]})
     db.commit()
 
 
@@ -97,6 +120,14 @@ def evaluate_policy(db: Session, repo: Repository, rule_type: str, params: dict)
         hit = [f for f in findings if f.category == "secret"]
         return Decision("fail" if hit else "pass", f"{len(hit)} exposed secret(s) open" if hit else "No open secrets",
                         {"count": len(hit), "files": sorted({f.file_path for f in hit})[:20]}, [f.id for f in hit])
+    if rule_type == "license_categories":
+        cats = set(params.get("categories") or [])
+        hit = [f for f in findings if f.category == "license" and f.rule_id.removeprefix("license/") in cats]
+        return Decision("fail" if hit else "pass",
+                        f"{len(hit)} package(s) with {'/'.join(sorted(cats))} license" if hit else f"No open {'/'.join(sorted(cats))} licenses",
+                        {"count": len(hit), "categories": sorted(cats),
+                         "packages": sorted({f"{f.package_name}@{f.package_version} ({f.file_path})" for f in hit})[:50]},
+                        [f.id for f in hit][:200])
     scan = _latest_source_scan(db, repo.id)
     if rule_type == "require_scan_complete":
         if not scan:
@@ -126,7 +157,9 @@ def evaluate_policy(db: Session, repo: Repository, rule_type: str, params: dict)
         with_evidence = [r for r in lic_rows if r[2]]
         if not with_evidence:
             return Decision("not_applicable", "No license evidence available from scanners", {"packages_checked": len(lic_rows)})
-        hit = sorted({f"{n}@{v} ({l})" for n, v, l in with_evidence if any(b in l.lower() for b in banned)})
+        from .licenses import classify  # exact SPDX match after normalization: "GPL-3.0" never matches "LGPL-3.0"
+        banned = {(classify(b).ids or [b])[0].lower() for b in banned}
+        hit = sorted({f"{n}@{v} ({l})" for n, v, l in with_evidence if {i.lower() for i in classify(l).ids} & banned})
         return Decision("fail" if hit else "pass", f"{len(hit)} package(s) with prohibited license" if hit else "No prohibited licenses found",
                         {"violations": hit[:50], "packages_with_license_data": len(with_evidence)})
     return Decision("not_applicable", f"Unknown rule type {rule_type}")

@@ -226,7 +226,7 @@ export type ReleaseEvaluation = {
 };
 
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
-export const CATEGORIES = ["sast", "secret", "dependency", "iac", "container"] as const;
+export const CATEGORIES = ["sast", "secret", "dependency", "iac", "container", "license"] as const;
 
 export type Trends = {
   bucket: "day" | "week"; days: number;
@@ -247,3 +247,13 @@ export type OwaspCategory = { id: string; name: string; open: number; status: "p
   findings: { id: string; title: string; severity: Severity; file: string | null; line: number | null; cwe: string[]; risk_score: number | null }[] };
 export type OwaspReport = { standard: string; categories: OwaspCategory[]; cwe_top25: { cwe: string; rank: number; open: number }[];
   unmapped: { id: string; title: string }[]; total_open: number; mapped_by: { cwe: number; category: number }; categories_clear: number };
+
+export type LicenseCategory = "public-domain" | "permissive" | "unknown" | "weak-copyleft" | "strong-copyleft" | "network-copyleft" | "source-available" | "proprietary";
+export type LicenseReport = {
+  available: boolean; scan_id: string | null; registry_lookup: boolean; registry_filled: number; open_findings: number;
+  total: number; with_evidence: number; coverage: number | null; risky: number;
+  by_category: Record<LicenseCategory, number>; by_license: Record<string, number>;
+  categories: { key: LicenseCategory; label: string; severity: string | null; obligation: string | null }[];
+  packages: { name: string; version: string | null; ecosystem: string | null; manifest: string | null; direct: boolean | null;
+    license: string | null; spdx: string[]; category: LicenseCategory; severity: string | null; finding_id: string | null }[];
+};

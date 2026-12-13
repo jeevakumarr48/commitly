@@ -29,7 +29,7 @@ jobs:
           mkdir -p space/backend space/frontend
           cp -r backend/app backend/rules backend/requirements.txt space/backend/
           rsync -a --exclude node_modules --exclude .next --exclude tsconfig.tsbuildinfo frontend/ space/frontend/
-          echo 'ENV SF_PUBLIC_DEMO=true' >> space/Dockerfile
+          echo 'ENV SF_PUBLIC_DEMO=true SF_LICENSE_LOOKUP=true' >> space/Dockerfile
           cat > space/README.md <<'MD'
           ---
           title: Commitly

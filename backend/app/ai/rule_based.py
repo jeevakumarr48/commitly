@@ -183,6 +183,8 @@ def analyze(f, repo) -> AnalysisOutput:
     loc = _loc(f)
     if f.category == "dependency":
         return _analyze_dependency(f, repo)
+    if f.category == "license":
+        return _analyze_license(f)
     k, match = _lookup(f)
     conf, _ = _confidence(f, match)
     evidence = [f"{'+'.join(f.scanners or [])} rule `{f.rule_id}` matched at {loc}"]
@@ -247,6 +249,8 @@ def remediate(f, repo, source_line: str | None = None) -> tuple[RemediationOutpu
     """Returns (remediation, unified diff or None). A diff is produced only for exact, mechanical fixes."""
     if f.category == "dependency":
         return _remediate_dependency(f, source_line)
+    if f.category == "license":
+        return _remediate_license(f), None
     k, match = _lookup(f)
     diff = None
     line = source_line if source_line is not None else _flagged_line(f)[1]
@@ -265,6 +269,42 @@ def remediate(f, repo, source_line: str | None = None) -> tuple[RemediationOutpu
         explanation=(k.remediation if k else "No mechanical fix is known for this rule. Follow the scanner's references."),
         before_code=before, after_code=after, side_effects=(k.side_effects if k else []) or ["None identified by rule-based engine"],
         validation_requirements=validation, confidence=conf), diff
+
+
+def _license_facts(f) -> tuple[str, str, str, str]:
+    ev = next((x.get("evidence") for x in (f.risk_factors or []) if "evidence" in x), {}) or {}
+    from ..engine.licenses import LABEL, OBLIGATION
+    cat = ev.get("license_category") or f.rule_id.removeprefix("license/")
+    return (ev.get("license") or "unknown", LABEL.get(cat, cat), OBLIGATION.get(cat, ""),
+            ev.get("license_evidence") or "package metadata")
+
+
+def _analyze_license(f) -> AnalysisOutput:
+    lic, label, obligation, source = _license_facts(f)
+    conf, _ = _confidence(f, "category")
+    return AnalysisOutput(
+        explanation=f"`{f.package_name}` {f.package_version or ''} (declared in `{f.file_path}`) is licensed {lic}, a {label.lower()} license.",
+        why_it_matters=obligation or "The license places obligations on how this software may be used or distributed.",
+        exploitation_scenario="Not an exploitable vulnerability: the risk is legal and commercial (forced source release, "
+                              "usage restrictions or a missing grant) once the software is shipped or offered as a service.",
+        severity_justification=_sev_just(f),
+        remediation=f"Replace `{f.package_name}` with a permissively licensed alternative, get a commercial license, "
+                    "or record an approved exception (accept the finding with a justification).",
+        secure_coding_recommendation="Check a package's license before adding it; Commitly's PR gate flags new risky licenses on the pull request.",
+        confidence=conf, evidence=[f"License `{lic}` read from {source}"],
+        limitations=["Engineering triage, not legal advice: obligations depend on how you distribute the software.",
+                     "Dual-licensed packages are judged by the least restrictive option offered; lists of licenses by the most restrictive."])
+
+
+def _remediate_license(f) -> RemediationOutput:
+    lic, label, _, _ = _license_facts(f)
+    return RemediationOutput(
+        summary=f"Replace or license {f.package_name} ({lic})",
+        explanation=f"{label} licenses cannot be fixed by an upgrade. Swap the package for a permissive alternative, buy a commercial "
+                    "license, or accept the finding with a recorded justification if your distribution model allows it.",
+        side_effects=["A replacement package may have a different API."],
+        validation_requirements=["Confirm the replacement's license on its registry page", "Re-scan: the license finding resolves automatically"],
+        confidence=0.6)
 
 
 def _remediate_dependency(f, source_line):

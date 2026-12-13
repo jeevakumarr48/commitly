@@ -63,7 +63,7 @@ class Plan:
 
     def in_scope(self, file_path: str | None, category: str) -> bool:
         """Could this scan have re-observed a finding at file_path? Used to count 'fixed' honestly."""
-        if category == "dependency":
+        if category in ("dependency", "license"):
             return self.targets.get("trivy") is not None
         touched = set(self.changed) | set(self.deleted)
         return bool(file_path) and file_path in touched

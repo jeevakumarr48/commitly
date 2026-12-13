@@ -64,6 +64,33 @@ def get_sbom(repo_id: str, db: Session = Depends(get_db)):
             "vulnerable_dependencies": sum(1 for d in deps if d["vulnerabilities"])}
 
 
+@router.get("/api/repositories/{repo_id}/licenses")
+def license_report(repo_id: str, db: Session = Depends(get_db)):
+    """License compliance for the latest dependency inventory: SPDX ids, obligation category, coverage, open findings."""
+    from ..engine.licenses import report
+    repo = get_repo_or_404(db, repo_id)
+    scan = _latest_scan_with(db, repo.id, Dependency)
+    rows = []
+    if scan:
+        rows = [{"name": d.name, "version": d.version, "ecosystem": d.ecosystem, "manifest": d.manifest_path, "direct": d.direct,
+                 "license": d.license} for d in db.scalars(select(Dependency).where(Dependency.scan_id == scan.id))]
+    else:
+        scan = _latest_scan_with(db, repo.id, SBOMComponent)
+        if scan:
+            rows = [{"name": c.name, "version": c.version, "ecosystem": None, "manifest": None, "direct": None,
+                     "license": ", ".join(c.licenses or []) or None}
+                    for c in db.scalars(select(SBOMComponent).where(SBOMComponent.scan_id == scan.id, SBOMComponent.type == "library"))]
+    findings = {(f.package_name, f.file_path): f.id for f in db.scalars(select(Finding).where(
+        Finding.repository_id == repo.id, Finding.category == "license", Finding.status == "open"))}
+    rep = report(rows)
+    for p in rep["packages"]:
+        p["finding_id"] = findings.get((p["name"], p["manifest"]))
+    lic = ((scan.summary or {}).get("licenses") or {}) if scan else {}
+    return {"repository_id": repo.id, "scan_id": scan.id if scan else None, "available": bool(rows),
+            "registry_lookup": bool(lic.get("lookup_enabled")), "registry_filled": lic.get("registry_filled", 0),
+            "open_findings": len(findings), **rep}
+
+
 @router.get("/api/sbom/{repo_id}/export")
 def export_sbom(repo_id: str, format: str = Query("cyclonedx", pattern="^(cyclonedx|spdx)$"), db: Session = Depends(get_db)):
     repo = get_repo_or_404(db, repo_id)

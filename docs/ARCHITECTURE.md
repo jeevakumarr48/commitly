@@ -74,6 +74,14 @@ PR scans never move the trend.
 
 Distribution names are mapped to import names where they differ (`pyyaml` → `yaml`, `pillow` → `PIL`, …). This is not call-graph analysis, and every factor says so.
 
+## License compliance
+`engine/licenses.py` turns each dependency's license into SPDX ids and one category: permissive, public domain, weak copyleft (LGPL, MPL, EPL), strong copyleft (GPL, EUPL), network copyleft (AGPL, SSPL), source-available (BUSL, Elastic, Commons Clause, non-commercial), proprietary ("UNLICENSED", "Commercial") or unknown.
+* **Evidence:** the license Trivy or Syft read from package metadata. With `SF_LICENSE_LOOKUP=true`, packages without one are looked up on the PyPI JSON API or the npm registry for that exact name and version (validated names, 6 s timeout, 8 parallel requests, cached on disk). Unknown is never assumed permissive.
+* **Expressions:** `A OR B` takes the least restrictive option; `A AND B`, `WITH` exceptions and scanner lists take the most restrictive.
+* **Findings:** risky categories become `license` findings (proprietary, source-available and network copyleft are high; strong copyleft medium; weak copyleft low), fingerprinted by package and manifest so a version bump keeps the same finding. They flow through auto-resolve, risk scoring, the dashboard and the differential PR gate, which names a newly added high-risk license in its reasons.
+* **Policies:** `license_categories` rules. Defaults: block network copyleft, source-available and proprietary; require approval for strong copyleft. `prohibited_licenses` now compares exact SPDX ids, so banning `GPL-3.0` no longer matches `LGPL-3.0`.
+* **Not legal advice:** obligations depend on how the software is distributed, and every view says so. License findings are left out of the OWASP report.
+
 ## Compliance mapping
 `engine/compliance.py` maps each open finding to an OWASP Top 10 (2021) category:
 * first by its CWE ids, using OWASP's published CWE lists;

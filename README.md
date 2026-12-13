@@ -4,7 +4,7 @@
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
-![Tests](https://img.shields.io/badge/tests-83%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-113%20passing-brightgreen)
 ![Cost](https://img.shields.io/badge/cost-%240%20·%20self--hosted-0b7a4b)
 
 **Live demo:** _link added after the first deploy_ (no install needed; sample data, real scans). Run your own in one command: `docker build -t commitly . && docker run -p 7860:7860 commitly` ([docs/DEPLOY.md](docs/DEPLOY.md)).
@@ -22,7 +22,7 @@ commit / PR / upload ─▶ scan (5 scanners) ─▶ normalize ─▶ correlate 
 | Lifecycle stage | What Commitly does |
 |---|---|
 | **Code** | SAST (Semgrep) and secret detection (Gitleaks + Semgrep), correlated into one finding |
-| **Build** | Dependency CVEs (Trivy), SBOM in CycloneDX and SPDX (Syft), license policy |
+| **Build** | Dependency CVEs (Trivy), SBOM in CycloneDX and SPDX (Syft), **license compliance gate** (SPDX, copyleft and proprietary detection) |
 | **Infrastructure** | Terraform, Dockerfile and Kubernetes misconfigurations (Checkov) |
 | **Pull request** | Signed GitHub webhook or GitHub Action. **Differential gate:** only issues the PR *introduces* can fail it. Result posted back as a commit status and as SARIF for code scanning |
 | **Release** | Deterministic policies decide Ready / Warnings / Blocked, each decision linked to its evidence |
@@ -30,9 +30,9 @@ commit / PR / upload ─▶ scan (5 scanners) ─▶ normalize ─▶ correlate 
 | **Before the commit** | Pre-commit hook blocks staged secrets and critical/high flaws in about 2 seconds |
 | **Comply** | Findings mapped to the OWASP Top 10 (2021) and CWE Top 25, exportable report |
 
-| Overview | Auto-fix | Pull-request gate | OWASP compliance |
-|---|---|---|---|
-| ![Overview](docs/img/overview.jpg) | ![Auto-fix](docs/img/autofix.jpg) | ![PR gate](docs/img/pr.jpg) | ![Compliance](docs/img/compliance.jpg) |
+| Overview | Auto-fix | Pull-request gate | OWASP compliance | License compliance |
+|---|---|---|---|---|
+| ![Overview](docs/img/overview.jpg) | ![Auto-fix](docs/img/autofix.jpg) | ![PR gate](docs/img/pr.jpg) | ![Compliance](docs/img/compliance.jpg) | ![Licenses](docs/img/licenses.jpg) |
 
 ## Highlights
 
@@ -43,6 +43,7 @@ commit / PR / upload ─▶ scan (5 scanners) ─▶ normalize ─▶ correlate 
 - **Security trends:** score after every scan, findings introduced vs fixed per day or week, and mean time to fix overall and by severity, on the Overview and every repository page.
 - **Scalable:** a configurable in-process worker pool, or **separate worker processes** (`python -m app.worker`, `SF_WORKER_MODE=external`) that claim scans from a database queue atomically, on one machine or several. 12 scans with 4 worker processes: 28.1 scans/min, 0 failures, and every live event still reached the dashboard (`benchmarks/run_workers.py`).
 - **Reachability-aware:** a vulnerable package your code actually imports ranks higher, and a direct dependency nothing imports ranks lower. It is never hidden. On pygoat this moved 52 of 203 critical/high dependency findings down (`benchmarks/run_insights.py`).
+- **License compliance:** every dependency license is normalized to SPDX and classified (permissive, weak/strong/network copyleft, source-available, proprietary). AGPL, SSPL, source-available and proprietary packages block the release, GPL needs approval, and a PR that adds one fails the gate. Optional free lookups on PyPI and npm raise license coverage on OWASP pygoat from 0% to 100% in 2.5 s (`benchmarks/run_licenses.py`).
 - **Compliance:** every finding is mapped to the OWASP Top 10 (2021) and CWE Top 25 (2024), with an exportable HTML report.
 - **Pre-commit hook:** `python -m app.cli install-hook` blocks commits that add secrets or critical/high flaws, scanning only the staged content (2.6 s for all 462 files of pygoat).
 - **Secure by design:**
@@ -130,6 +131,7 @@ All settings are `SF_*` environment variables. See [backend/.env.example](backen
 | `SF_GITHUB_WEBHOOK_SECRET` | empty (webhook off) | HMAC secret for `/api/webhooks/github` |
 | `SF_GITHUB_TOKEN` | empty | Optional. Posts `commitly/pr-gate` commit statuses and opens auto-fix pull requests |
 | `SF_INCREMENTAL_PR_SCANS` | true | Scan only the files a PR changed |
+| `SF_LICENSE_LOOKUP` | false | Fill missing dependency licenses from the public PyPI / npm registries (sends package names and versions; off keeps scans offline) |
 | `SF_PR_MAX_NEW_HIGH` | 0 | New high findings a PR may introduce |
 | `SF_MAX_CONCURRENT_SCANS` | 1 | Worker pool size (4 measured as the best fit on a 4-core machine) |
 | `SF_WORKER_MODE` | inprocess | `external`: the API only queues scans; run `python -m app.worker` processes to execute them |
@@ -142,12 +144,12 @@ All settings are `SF_*` environment variables. See [backend/.env.example](backen
 
 ## Evidence
 
-- **Tests:** 71 backend tests (pytest) and 12 frontend tests (vitest), plus lint, type check and production build. Scanner-dependent tests skip rather than fake results when a scanner is missing.
+- **Tests:** 101 backend tests (pytest) and 12 frontend tests (vitest), plus lint, type check and production build. Scanner-dependent tests skip rather than fake results when a scanner is missing.
   ```bash
   cd backend && python -m pytest -q
   cd frontend && npm test && npm run lint && npx tsc --noEmit && npm run build
   ```
-- **Benchmarks:** [benchmarks/RESULTS.md](benchmarks/RESULTS.md) covers detection on three repositories (including OWASP pygoat), scan time, incremental rescans, incremental PR scans, auto-fix effectiveness, remediation, parallel throughput and real-time latency. Every number comes from a script in `benchmarks/`.
+- **Benchmarks:** [benchmarks/RESULTS.md](benchmarks/RESULTS.md) covers detection on three repositories (including OWASP pygoat), scan time, incremental rescans, incremental PR scans, auto-fix effectiveness, remediation, parallel throughput, real-time latency and license coverage. Every number comes from a script in `benchmarks/`.
 
 ## What is real, what is not
 
