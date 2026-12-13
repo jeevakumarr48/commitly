@@ -7,12 +7,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ErrorState, Loading } from "@/components/ui/states";
 import { ApiKeyCard } from "@/components/api-key-card";
+import { useDemo } from "@/lib/demo";
 
 type Health = { status: string; app: string; ai_provider: string };
 
 export default function SettingsPage() {
   const { data, error, isLoading } = useSWR<Health>("/api/health", fetcher);
   const { data: scanners } = useSWR<ScannerInfo[]>("/api/scanners", fetcher);
+  const { readOnly } = useDemo();
+  const endpoint = API_URL || (typeof window !== "undefined" ? window.location.origin : "same origin");
   return (
     <>
       <PageHeader title="Settings" subtitle="Runtime configuration. Secrets are set via backend environment variables and are never sent to the browser." />
@@ -20,13 +23,15 @@ export default function SettingsPage() {
       {error && <ErrorState error={error} />}
       {data && (
         <Card><CardHeader><CardTitle>Backend</CardTitle></CardHeader><CardContent className="space-y-2 text-sm">
-          <p className="flex justify-between"><span className="text-muted">API endpoint</span><code>{API_URL}</code></p>
+          <p className="flex justify-between"><span className="text-muted">API endpoint</span><code>{endpoint}</code></p>
           <p className="flex justify-between"><span className="text-muted">Status</span><Badge tone="ready">{data.status}</Badge></p>
-          <p className="flex justify-between"><span className="text-muted">AI provider</span><Badge>{data.ai_provider}</Badge></p>
-          <p className="text-xs text-muted">Set <code>SF_ANTHROPIC_API_KEY</code> in <code>backend/.env</code> to enable the Claude provider. Without it, the deterministic rule-based analyst is used.</p>
+          <p className="flex justify-between"><span className="text-muted">AI analyst</span><Badge>{data.ai_provider === "rule_based" ? "rule-based (free, offline)" : data.ai_provider}</Badge></p>
+          <p className="text-xs text-muted">{data.ai_provider === "rule_based"
+            ? <>The built-in rule-based analyst explains findings and suggests fixes with no external AI service. Self-hosters can optionally add Claude by setting <code>SF_ANTHROPIC_API_KEY</code> on the server. AI never decides a release.</>
+            : <>Claude explains findings; its output is schema-validated, and AI never decides a release.</>}</p>
         </CardContent></Card>
       )}
-      <ApiKeyCard />
+      {!readOnly && <ApiKeyCard />}
       {scanners && (
         <Card className="mt-6"><CardHeader><CardTitle>Scanners</CardTitle></CardHeader><CardContent>
           <p className="mb-3 text-xs text-muted">Detected on the backend host. Unavailable scanners are skipped and reported as such; Commitly never invents their results.
