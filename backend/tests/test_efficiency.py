@@ -405,3 +405,44 @@ def test_event_relay_crosses_processes():
         return got, before
     got, before = asyncio.run(go())
     assert got and got["repository_id"] == "repoX"
+
+
+# ---------- public demo deployment
+def test_public_demo_guard_blocks_destructive_actions(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "public_demo", True)
+    from app import main
+    monkeypatch.setattr(main.settings, "public_demo", True)
+    blocked = [("POST", "/api/repositories"), ("POST", "/api/repositories/upload"), ("DELETE", "/api/repositories/x"),
+               ("POST", "/api/repositories/x/upload"), ("POST", "/api/repositories/x/autofix/pull-request"),
+               ("POST", "/api/repositories/x/container-scan"), ("POST", "/api/policies"), ("PATCH", "/api/policies/p")]
+    for m, p in blocked:
+        r = client.request(m, p, json={})
+        assert r.status_code == 403 and "public demo" in r.json()["detail"], (m, p)
+    assert client.get("/api/health").status_code == 200
+    assert client.post("/api/repositories/x/scan").status_code == 404  # allowed through (repo just doesn't exist)
+
+
+def test_frontend_proxy_relays_pages_but_never_api(monkeypatch):
+    import httpx
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app import frontend_proxy
+    seen = []
+
+    def handler(req: httpx.Request):
+        seen.append(req.url.path)
+        return httpx.Response(200, headers={"content-type": "text/html"}, stream=httpx.ByteStream(b"<h1>dash</h1>"))
+    real = httpx.AsyncClient
+    monkeypatch.setattr(frontend_proxy.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    app = FastAPI()
+
+    @app.get("/api/health")
+    def h():
+        return {"ok": True}
+    frontend_proxy.mount(app, "http://upstream")
+    c = TestClient(app)
+    assert c.get("/api/health").json() == {"ok": True}
+    r = c.get("/findings?x=1")
+    assert r.status_code == 200 and r.text == "<h1>dash</h1>" and seen == ["/findings"]
+    assert c.get("/api/unknown").status_code == 404 and seen == ["/findings"]  # /api never reaches the dashboard
+    assert c.post("/findings").status_code == 405  # only GET/HEAD are proxied

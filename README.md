@@ -4,8 +4,10 @@
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
-![Tests](https://img.shields.io/badge/tests-81%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-83%20passing-brightgreen)
 ![Cost](https://img.shields.io/badge/cost-%240%20·%20self--hosted-0b7a4b)
+
+**Live demo:** _link added after the first deploy_ (no install needed; sample data, real scans). Run your own in one command: `docker build -t commitly . && docker run -p 7860:7860 commitly` ([docs/DEPLOY.md](docs/DEPLOY.md)).
 
 **Real-time Secure SDLC platform.** Commitly runs the open-source scanners teams already trust, turns their output into one deduplicated, risk-ranked list, and gives every commit, pull request and release a clear, explainable **ship / don't ship** decision, live.
 
@@ -77,7 +79,7 @@ npm run build && npm start           # or: npm run dev
 
 Open http://localhost:3000 and click **Load sample repository (demo data)**. Watch the scan stream in, then try **Open sample PR** and **Apply sample fixes**. The five-minute demo script is in [docs/DEMO.md](docs/DEMO.md).
 
-Docker alternative: `docker compose up --build` (written, not yet built in our test environment).
+Docker alternative: the all-in-one image (`docker build -t commitly . && docker run -p 7860:7860 commitly`, see [docs/DEPLOY.md](docs/DEPLOY.md)), or `docker compose up --build` for separate API and dashboard containers.
 
 ### Scanners (free; install the ones you want)
 
@@ -140,7 +142,7 @@ All settings are `SF_*` environment variables. See [backend/.env.example](backen
 
 ## Evidence
 
-- **Tests:** 69 backend tests (pytest) and 12 frontend tests (vitest), plus lint, type check and production build. Scanner-dependent tests skip rather than fake results when a scanner is missing.
+- **Tests:** 71 backend tests (pytest) and 12 frontend tests (vitest), plus lint, type check and production build. Scanner-dependent tests skip rather than fake results when a scanner is missing.
   ```bash
   cd backend && python -m pytest -q
   cd frontend && npm test && npm run lint && npx tsc --noEmit && npm run build

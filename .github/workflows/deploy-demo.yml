@@ -1,0 +1,63 @@
+# Publishes the public demo to a free Hugging Face Space (Docker, 2 vCPU / 16 GB).
+# One-time setup in this GitHub repository (Settings -> Secrets and variables -> Actions):
+#   secret   HF_TOKEN  : a Hugging Face access token with write permission
+#   variable HF_SPACE  : <hf-username>/commitly
+# Then run it from the Actions tab ("Deploy public demo" -> Run workflow), or it runs on each push to main.
+# The Space builds the repository-root Dockerfile with SF_PUBLIC_DEMO=true: sample data is loaded on start,
+# and visitors cannot register outside code, upload, delete, change policies or open pull requests.
+name: Deploy public demo
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency: { group: deploy-demo, cancel-in-progress: true }
+jobs:
+  space:
+    if: vars.HF_SPACE != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Assemble the Space
+        env: { HF_SPACE: "${{ vars.HF_SPACE }}" }
+        run: |
+          mkdir -p space
+          cp -r Dockerfile .dockerignore deploy samples LICENSE space/
+          mkdir -p space/backend space/frontend
+          cp -r backend/app backend/rules backend/requirements.txt space/backend/
+          rsync -a --exclude node_modules --exclude .next --exclude tsconfig.tsbuildinfo frontend/ space/frontend/
+          echo 'ENV SF_PUBLIC_DEMO=true' >> space/Dockerfile
+          cat > space/README.md <<'MD'
+          ---
+          title: Commitly
+          emoji: 🛡️
+          colorFrom: blue
+          colorTo: indigo
+          sdk: docker
+          app_port: 7860
+          pinned: true
+          license: mit
+          short_description: Real-time secure SDLC platform (public demo)
+          ---
+          Public demo of [Commitly](https://github.com/jeevakumarr48/commitly), built from its Dockerfile.
+          The sample app is intentionally vulnerable and labeled as sample data. Scans are real.
+          MD
+          sed -i 's/^          //' space/README.md
+      - name: Upload to Hugging Face
+        env: { HF_TOKEN: "${{ secrets.HF_TOKEN }}", HF_SPACE: "${{ vars.HF_SPACE }}" }
+        run: |
+          pip install -q "huggingface_hub>=0.30"
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          space = os.environ["HF_SPACE"]
+          api.create_repo(space, repo_type="space", space_sdk="docker", exist_ok=True)
+          api.upload_folder(repo_id=space, repo_type="space", folder_path="space", delete_patterns="*",
+                            commit_message=f"Deploy {os.environ.get('GITHUB_SHA', '')[:7]}")
+          user, name = space.split("/")
+          print(f"Deployed. Live at https://{user.lower()}-{name.lower()}.hf.space (first build takes about 10 minutes)")
+          PY

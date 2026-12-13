@@ -35,7 +35,7 @@ Verified on 2026-12-12 in a Linux environment with all five scanners installed, 
 - [x] Benchmarks reproducible from `benchmarks/`
 
 **Quality**
-- [x] Backend 69/69, frontend 12/12, lint, type check, production build
+- [x] Backend 71/71, frontend 12/12, lint, type check, production build
 - [x] README with installation, architecture, security and privacy, AI disclosure, demo script
 
 ## Not done / not verified

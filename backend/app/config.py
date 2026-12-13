@@ -8,6 +8,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SF_", env_file=".env", extra="ignore")
 
     app_name: str = "Commitly"
+    # All-in-one deployment: the API also serves the dashboard by proxying non-/api paths to the Next.js server.
+    frontend_proxy: str = ""  # e.g. http://127.0.0.1:3000
+    # Public demo: load the sample on first start; refuse destructive or resource-heavy actions from strangers.
+    public_demo: bool = False
     database_url: str = "sqlite:///./commitly.db"
     cors_origins: str = "http://localhost:3000"
     data_dir: Path = Path("./data")

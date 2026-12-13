@@ -211,7 +211,7 @@ Throughput rose 2.4× from 1 to 4 processes, with no failures and no lost live e
 - **Pre-commit sees only the index.** The hook scans the index (what will be committed), so its time grows with the size of the change, not the repository.
 
 ## Test suite
-- **Backend:** 69 tests (pytest). The tests cover:
+- **Backend:** 71 tests (pytest). The tests cover:
   - webhook signature and replay;
   - push and PR flows, and the read-only guarantee for PR scans;
   - incremental plans;

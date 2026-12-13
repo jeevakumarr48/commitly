@@ -23,6 +23,8 @@ async def lifespan(_: FastAPI):
     with SessionLocal() as db:
         recover_interrupted(db)
         seed_default_policies(db)
+    if settings.public_demo:
+        _seed_public_demo()
     relay_task = None
     if settings.worker_mode == "external":
         import asyncio
@@ -38,6 +40,37 @@ app = FastAPI(title="Commitly API", version="0.1.0", lifespan=lifespan,
 app.add_middleware(AuthMiddleware)  # inner: CORS (added next) wraps it, so 401/403 still carry CORS headers
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=False,
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "Authorization"])
+
+
+def _seed_public_demo() -> None:
+    """First start of a public demo: load the labeled sample and scan it, so visitors see real results at once."""
+    from sqlalchemy import select
+    from .models import Repository
+    with SessionLocal() as db:
+        if db.scalar(select(Repository).limit(1)):
+            return
+    try:
+        from .api.demo import load_sample
+        with SessionLocal() as db:
+            load_sample(db=db, actor="public-demo")
+    except Exception:  # noqa: BLE001 - the demo must still start if the sample cannot be scanned
+        log.exception("Could not seed the public demo")
+
+
+_DEMO_BLOCKED = (("POST", "/api/repositories"), ("POST", "/api/repositories/upload"),
+                 ("POST", "/api/policies"))
+
+
+@app.middleware("http")
+async def public_demo_guard(request: Request, call_next):
+    """Public demo: visitors can run every sample flow, but cannot register outside code, upload archives,
+    delete data, change policies or open GitHub pull requests."""
+    if settings.public_demo:
+        m, p = request.method, request.url.path.rstrip("/")
+        if (m == "DELETE" or (m, p) in _DEMO_BLOCKED or (m in ("PUT", "PATCH") and p.startswith("/api/policies"))
+                or p.endswith("/upload") or p.endswith("/autofix/pull-request") or p.endswith("/container-scan")):
+            return JSONResponse(status_code=403, content={"detail": "Disabled in the public demo. Run Commitly yourself to use this (see the README)."})
+    return await call_next(request)
 
 
 @app.exception_handler(Exception)
@@ -59,5 +92,10 @@ def health():
             "worker_mode": settings.worker_mode, "queue": {"queued": queued, "running": running}}
 
 
-for r in (events.router, autofix.router, compliance.router, webhooks.router, demo.router, policies.router, supply_chain.router, findings.router, scans.router, repositories.router, dashboard.router, audit_logs.router):
+_ROUTERS = (events.router, autofix.router, compliance.router, webhooks.router, demo.router, policies.router, supply_chain.router, findings.router, scans.router, repositories.router, dashboard.router, audit_logs.router)
+for r in _ROUTERS:
     app.include_router(r)
+
+if settings.frontend_proxy:  # registered last, so every API route and /docs win
+    from .frontend_proxy import mount
+    mount(app, settings.frontend_proxy)
