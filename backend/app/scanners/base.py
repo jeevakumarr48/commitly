@@ -201,12 +201,9 @@ def clean_version(text: str | None) -> str | None:
     if not lines:
         return None
     top = [ln for ln in lines if not ln[:1].isspace()]
-    for ln in top:
-        if ln.lower().startswith("version"):
-            m = _SEMVER.search(ln)
-            if m:
-                return m.group(1)
-    for ln in top:
+    labelled = [ln for ln in top if ln.lower().startswith("version")]
+    # A "Version:" line is authoritative: never fall back to other numbers such as "GoVersion: go1.26.1".
+    for ln in labelled or top[:1]:
         m = _SEMVER.search(ln)
         if m:
             return m.group(1)

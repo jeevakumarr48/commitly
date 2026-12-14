@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { ArrowLeft, FileJson, GitPullRequest, Gavel, Play, RotateCw, Trash2 } from "lucide-react";
+import { ArrowLeft, FileJson, FileText, GitPullRequest, Gavel, Play, RotateCw, Trash2 } from "lucide-react";
 import { api, download, fetcher, isActive, type AuditLog, type Page, type ReleaseEvaluation, type Repository, type Scan, type ScanDetail } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
@@ -21,6 +21,7 @@ import { Empty, ErrorState, Loading } from "@/components/ui/states";
 import { Table, TD, TH, THead, TR } from "@/components/ui/table";
 import { useDemo } from "@/lib/demo";
 import { ShipVerdict } from "@/components/ship-verdict";
+import { HistorySecrets } from "@/components/history-secrets";
 
 const num = (s: Scan, k: string) => (typeof s.summary?.[k] === "number" ? (s.summary[k] as number) : null);
 
@@ -145,11 +146,15 @@ export function RepositoryDetail() {
         </Card>
       </div>
 
+      <div className="mt-6"><HistorySecrets repoId={id} /></div>
+
       <div className="mt-6"><LiveActivity repositoryId={id} limit={10} /></div>
 
       <Card className="mt-6"><CardHeader><CardTitle className="flex items-center gap-2"><Gavel className="size-4 text-accent" />Release readiness</CardTitle>
         <div className="flex items-center gap-3">{release && <><Badge tone={release.status}>{release.status}</Badge>
           <span className="text-sm tabular-nums">{release.readiness_score}/100</span></>}
+          {release && <Button size="sm" variant="outline" title="Verdict, policy decisions, scanner versions, issues to fix first, licenses and history secrets, as one Markdown file"
+            onClick={() => download(`/api/repositories/${id}/release-report.md`).catch((e) => toast.error(e.message))}><FileText />Release report</Button>}
           <Button size="sm" variant="outline" onClick={evaluate}>Evaluate release</Button></div></CardHeader>
         <CardContent>{!release ? <p className="text-sm text-muted">Not evaluated yet. Evaluation runs automatically after every scan.</p> : (
           <div className="grid gap-6 md:grid-cols-2">

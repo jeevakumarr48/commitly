@@ -25,9 +25,12 @@ def main() -> int:
         # and time-to-fix show actual data.
         c.post(f"/api/demo/sample-repository/{repo['id']}/apply-fixes")
         repo = c.get(f"/api/repositories/{repo['id']}").json()
+        hist = c.post(f"/api/repositories/{repo['id']}/history-secrets")  # runs inline in the TestClient
+        hist = c.get(f"/api/repositories/{repo['id']}/history-secrets").json()["latest"] if hist.status_code == 202 else None
         lic = _seed_license_sample()
         print(f"Commitly demo seeded: release {repo['release_status']}, sample PR gate {gate.get('result')}, "
-              f"license sample release {lic}")
+              f"license sample release {lic}, history secrets "
+              f"{(hist or {}).get('status')} ({(hist or {}).get('deleted_in_history')} deleted but leaked)")
     return 0
 
 

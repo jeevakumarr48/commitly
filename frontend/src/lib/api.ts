@@ -257,3 +257,15 @@ export type LicenseReport = {
   packages: { name: string; version: string | null; ecosystem: string | null; manifest: string | null; direct: boolean | null;
     license: string | null; spdx: string[]; category: LicenseCategory; severity: string | null; finding_id: string | null }[];
 };
+
+export type HistorySecret = {
+  rule_id: string; description: string; file: string | null; line: number | null; commit: string; date: string | null;
+  message: string | null; status: "deleted_in_history" | "still_in_code";
+};
+export type HistoryAudit = {
+  id: string; status: "running" | "completed" | "failed"; created_at: string; finished_at: string | null;
+  commits_scanned: number | null; max_commits: number | null; error: string | null;
+  deleted_in_history: number; still_in_code: number; items: HistorySecret[];
+};
+export type HistoryReport = { available: boolean; gitleaks: boolean; latest: HistoryAudit | null };
+export type AlertConfig = { enabled: boolean; kind: "slack" | "webhook" | null; signed?: boolean };

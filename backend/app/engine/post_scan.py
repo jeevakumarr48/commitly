@@ -12,4 +12,7 @@ def run(db: Session, repo: Repository, scan: ScanJob) -> None:
         from . import policy
     except ImportError:
         return
-    policy.evaluate_release(db, repo, scan, actor="system")
+    previous = repo.release_status
+    ev = policy.evaluate_release(db, repo, scan, actor="system")
+    from ..integrations import alerts
+    alerts.dispatch(alerts.release_event(repo, previous, ev))

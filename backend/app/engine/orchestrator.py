@@ -274,6 +274,8 @@ def _finish_pull_request(db: Session, repo: Repository, scan: ScanJob, src: Path
     db.commit()
     from ..integrations import github_status
     github_status.report(repo, scan)
+    from ..integrations import alerts
+    alerts.dispatch(alerts.pr_event(repo, scan))
     _publish_finished(repo, scan)
 
 

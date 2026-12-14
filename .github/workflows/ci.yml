@@ -56,6 +56,10 @@ jobs:
           curl -sf localhost:7861/api/health | python3 -c "import sys,json; h=json.load(sys.stdin); assert h['public_demo'] and not h['live_scans'], h"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:7861/api/repositories/$id/scan)" = 403
           curl -sf localhost:7861/api/repositories/$id/autofix > /dev/null
+          shop=$(curl -sf localhost:7861/api/repositories | python3 -c "import sys,json; print(next(x['id'] for x in json.load(sys.stdin)['items'] if x['name'] == 'vulnerable-shop (sample)'))")
+          curl -sf localhost:7861/api/repositories/$shop/history-secrets | python3 -c "import sys,json; a=json.load(sys.stdin)['latest']; print(a['status'], a['deleted_in_history'], a['still_in_code']); assert a['status'] == 'completed' and a['deleted_in_history'] >= 1"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:7861/api/repositories/$shop/history-secrets)" = 403
+          curl -sf localhost:7861/api/repositories/$shop/release-report.md | grep -q "Report SHA-256"
           docker stats --no-stream commitly-render
       - if: failure()
         run: docker logs commitly-render 2>&1 | tail -60 || true

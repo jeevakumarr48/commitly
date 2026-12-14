@@ -302,3 +302,17 @@ class EventLog(Base):
     type: Mapped[str] = mapped_column(String(60))
     repository_id: Mapped[str | None] = mapped_column(String(32))
     data: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class HistoryAudit(TimestampMixin, Base):
+    """Secrets found anywhere in recent git history, including ones later deleted from the code.
+    Kept apart from findings: a deleted key no longer affects the code's verdict, but it is still leaked and must be rotated."""
+    __tablename__ = "history_audits"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    repository_id: Mapped[str] = mapped_column(ForeignKey("repositories.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="running")  # running | completed | failed
+    commits_scanned: Mapped[int | None] = mapped_column(Integer)
+    max_commits: Mapped[int | None] = mapped_column(Integer)
+    items: Mapped[list] = mapped_column(JSON, default=list)
+    error: Mapped[str | None] = mapped_column(Text)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

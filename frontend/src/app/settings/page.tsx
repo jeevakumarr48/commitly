@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ErrorState, Loading } from "@/components/ui/states";
 import { ApiKeyCard } from "@/components/api-key-card";
+import { AlertsCard } from "@/components/alerts-card";
 import { useDemo } from "@/lib/demo";
 
 type Health = { status: string; app: string; ai_provider: string };
@@ -32,6 +33,7 @@ export default function SettingsPage() {
         </CardContent></Card>
       )}
       {!readOnly && <ApiKeyCard />}
+      <AlertsCard />
       {!scanners && <Card className="mt-6"><CardHeader><CardTitle>Scanners</CardTitle></CardHeader><CardContent><Loading /></CardContent></Card>}
       {scanners && (
         <Card className="mt-6"><CardHeader><CardTitle>Scanners</CardTitle></CardHeader><CardContent>

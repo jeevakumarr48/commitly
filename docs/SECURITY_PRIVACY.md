@@ -17,6 +17,8 @@ Commitly handles source code and secrets, so it is designed to keep both on the 
 - Trivy downloading its public vulnerability database.
 - The Claude API, only if `SF_ANTHROPIC_API_KEY` is set and a user clicks **Analyze** or **Suggest fix**.
 - GitHub commit statuses, only if `SF_GITHUB_TOKEN` is set.
+- Alerts, only if `SF_ALERT_WEBHOOK_URL` is set (https only). They carry repository names, verdicts, scores, counts and policy reasons, pass through the secret redactor, and never include code or finding evidence. The URL stays on the server; the browser only sees whether alerts are on. `SF_ALERT_WEBHOOK_SECRET` adds an HMAC-SHA256 signature.
+- The git-history secret check clones the registered repository again with more depth (`SF_HISTORY_MAX_COMMITS`, default 500) into a temporary folder that is deleted afterwards. Gitleaks runs with `--redact`; only rule, file, line, short commit id, date and the commit message's first line (redacted) are stored. Uploaded ZIP files are never treated as git repositories, because an uploaded `.git/config` could make git run commands.
 - An auto-fix pull request, only if `SF_GITHUB_TOKEN` is set and an admin clicks **Open pull request**. It writes to a new `commitly/autofix-*` branch, skips any file that changed on GitHub since the scan, and never merges or writes to the default branch.
 
 Semgrep runs with `--metrics=off` and offline rules. No telemetry is collected by Commitly. License lookups (`SF_LICENSE_LOOKUP`, off by default) send only package names and versions from the dependency inventory to pypi.org and registry.npmjs.org; names are validated and URL-encoded, and no source code leaves the host.

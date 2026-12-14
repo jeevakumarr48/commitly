@@ -21,7 +21,7 @@
 | 4:05 | **Compliance (OWASP)** → **Export report**; a finding marked *imported* | "Every finding maps to the OWASP Top 10 and the CWE Top 25, exportable for an auditor. Vulnerable packages your code actually imports rank higher; unused ones rank lower but stay visible. On **Supply Chain**, every dependency license is classified: AGPL or proprietary packages block the release, and a PR that adds one fails the gate." |
 | 4:15 | Terminal: `git commit` blocked by the pre-commit hook | "And the earliest gate of all: the pre-commit hook stops a secret before it ever enters git history, in about two seconds." |
 | 4:25 | **Settings → Access** (viewer vs admin) | "Security of the platform itself: API keys with admin and read-only roles, HMAC-verified webhooks, hardened uploads, and secrets redacted before storage." |
-| 4:35 | `benchmarks/RESULTS.md` | "Everything is measured: 102 backend and 15 frontend tests. Scans take about 5 seconds, and separate worker processes scale to 28 scans a minute with zero failures. Live events arrive in under 2 milliseconds. Tested on OWASP pygoat too." |
+| 4:35 | `benchmarks/RESULTS.md` | "Everything is measured: 112 backend and 15 frontend tests. Scans take about 5 seconds, and separate worker processes scale to 28 scans a minute with zero failures. Live events arrive in under 2 milliseconds. Tested on OWASP pygoat too." |
 | 4:50 | **Audit & Reports** → Export CSV | "Every scan, decision and approval is in the audit trail. Commitly: security at the speed of every commit." |
 
 Numbers above come from test runs on 2026-12-12. They change as scanner databases update.

@@ -117,8 +117,8 @@ def _collapse_single_root(dest: Path) -> None:
         tmp.rename(dest)
 
 
-def git_clone(url: str, branch: str, dest: Path, timeout: int = 120) -> str | None:
-    """Shallow clone without hooks, submodules, LFS smudge or credential prompts. Returns HEAD sha."""
+def git_clone(url: str, branch: str, dest: Path, timeout: int = 120, depth: int = 1) -> str | None:
+    """Shallow clone (depth commits, default 1) without hooks, submodules, LFS smudge or credential prompts. Returns HEAD sha."""
     if not url.startswith("https://"):
         raise WorkspaceError("Only https:// git URLs are supported")
     if shutil.which("git") is None:
@@ -126,7 +126,7 @@ def git_clone(url: str, branch: str, dest: Path, timeout: int = 120) -> str | No
     _reset_dir(dest)
     env = {**_minimal_env(), "GIT_TERMINAL_PROMPT": "0", "GIT_LFS_SKIP_SMUDGE": "1"}
     cmd = ["git", "-c", "core.hooksPath=/dev/null", "-c", "protocol.file.allow=never", "-c", "core.symlinks=false",
-           "clone", "--depth", "1", "--single-branch", "--no-tags", "--branch", branch, "--", url, str(dest)]
+           "clone", "--depth", str(max(1, int(depth))), "--single-branch", "--no-tags", "--branch", branch, "--", url, str(dest)]
     try:
         subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout, check=True)
     except subprocess.TimeoutExpired as e:

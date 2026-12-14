@@ -226,7 +226,7 @@ Throughput rose 2.4× from 1 to 4 processes, with no failures and no lost live e
 - **PR gate.** `tests/test_licenses.py` scans a base branch with a GPL package, then a PR that adds an AGPL package. The gate fails on the AGPL package only; the existing GPL package is not "new".
 
 ## Test suite
-- **Backend:** 102 tests (pytest). The tests cover:
+- **Backend:** 112 tests (pytest). The tests cover:
   - webhook signature and replay;
   - push and PR flows, and the read-only guarantee for PR scans;
   - incremental plans;

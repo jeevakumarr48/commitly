@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api import audit_logs, autofix, compliance, dashboard, demo, events, findings, policies, repositories, scans, supply_chain, webhooks
+from .api import audit_logs, autofix, compliance, dashboard, demo, events, findings, history, policies, release_report, repositories, scans, supply_chain, webhooks
 from .auth import AuthMiddleware
 from .config import get_settings
 from .database import SessionLocal, init_db
@@ -83,9 +83,10 @@ async def public_demo_guard(request: Request, call_next):
     if settings.public_demo:
         m, p = request.method, request.url.path.rstrip("/")
         if (m == "DELETE" or (m, p) in _DEMO_BLOCKED or (m in ("PUT", "PATCH") and p.startswith("/api/policies"))
-                or p.endswith("/upload") or p.endswith("/autofix/pull-request") or p.endswith("/container-scan")):
+                or p.endswith("/upload") or p.endswith("/autofix/pull-request") or p.endswith("/container-scan") or p == "/api/alerts/test"):
             return JSONResponse(status_code=403, content={"detail": "Disabled in the public demo. Run Commitly yourself to use this (see the README)."})
-        if not settings.demo_live_scans and m == "POST" and (p.endswith("/scan") or p.startswith("/api/demo/") or p.endswith("/autofix/verify")):
+        if not settings.demo_live_scans and m == "POST" and (p.endswith("/scan") or p.startswith("/api/demo/") or p.endswith("/autofix/verify")
+                                                         or p.endswith("/history-secrets")):
             return JSONResponse(status_code=403, content={"detail": "Live scans are off on this free demo host (512 MB). The results shown were "
                                                                     "produced by the real scanners when the demo was built. Run Commitly yourself to scan (see the README)."})
     return await call_next(request)
@@ -111,7 +112,7 @@ def health():
             "public_demo": settings.public_demo, "live_scans": not settings.public_demo or settings.demo_live_scans}
 
 
-_ROUTERS = (events.router, autofix.router, compliance.router, webhooks.router, demo.router, policies.router, supply_chain.router, findings.router, scans.router, repositories.router, dashboard.router, audit_logs.router)
+_ROUTERS = (history.router, release_report.router, events.router, autofix.router, compliance.router, webhooks.router, demo.router, policies.router, supply_chain.router, findings.router, scans.router, repositories.router, dashboard.router, audit_logs.router)
 for r in _ROUTERS:
     app.include_router(r)
 

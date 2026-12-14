@@ -4,7 +4,7 @@
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
-![Tests](https://img.shields.io/badge/tests-117%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-127%20passing-brightgreen)
 ![Cost](https://img.shields.io/badge/cost-%240%20·%20self--hosted-0b7a4b)
 
 **Live demo:** https://commitly-k4z4.onrender.com (no install needed; free host, so the first load can take about a minute while it wakes up). It shows the labeled sample app and its sample pull request, scanned by the real scanners when the demo was built; new scans are off because the free host has 512 MB ([deploy/render](deploy/render/Dockerfile)). Run your own in one command: `docker build -t commitly . && docker run -p 7860:7860 commitly` ([docs/DEPLOY.md](docs/DEPLOY.md)).
@@ -44,6 +44,9 @@ commit / PR / upload ─▶ scan (5 scanners) ─▶ normalize ─▶ correlate 
 - **Scalable:** a configurable in-process worker pool, or **separate worker processes** (`python -m app.worker`, `SF_WORKER_MODE=external`) that claim scans from a database queue atomically, on one machine or several. 12 scans with 4 worker processes: 28.1 scans/min, 0 failures, and every live event still reached the dashboard (`benchmarks/run_workers.py`).
 - **Reachability-aware:** a vulnerable package your code actually imports ranks higher, and a direct dependency nothing imports ranks lower. It is never hidden. On pygoat this moved 52 of 203 critical/high dependency findings down (`benchmarks/run_insights.py`).
 - **License compliance:** every dependency license is normalized to SPDX and classified (permissive, weak/strong/network copyleft, source-available, proprietary). AGPL, SSPL, source-available and proprietary packages block the release, GPL needs approval, and a PR that adds one fails the gate. Optional free lookups on PyPI and npm raise license coverage on OWASP pygoat from 0% to 100% in 2.5 s (`benchmarks/run_licenses.py`).
+- **Secrets in git history:** deleting a key from the code does not un-leak it. One click runs Gitleaks over the last 500 commits and lists each secret as *deleted, still leaked* (rotate it) or *still in the code*. Values are redacted and never stored. The bundled sample comes with a small labeled history that shows the classic case: a token committed, then deleted.
+- **Release report:** one Markdown file per release with the verdict, every policy decision and its version, the scan and scanner versions behind it, the issues to fix first, risky licenses and history secrets, ending with a SHA-256 of its contents. Attach it to a GitHub release or a change ticket.
+- **Slack and webhook alerts:** a message when a release changes verdict or a pull request fails its gate, never on every scan. Free Slack incoming webhooks or any https endpoint, optionally HMAC-signed. Names, verdicts, counts and reasons only; no code or secret values.
 - **Compliance:** every finding is mapped to the OWASP Top 10 (2021) and CWE Top 25 (2024), with an exportable HTML report.
 - **Pre-commit hook:** `python -m app.cli install-hook` blocks commits that add secrets or critical/high flaws, scanning only the staged content (2.6 s for all 462 files of pygoat).
 - **Secure by design:**
@@ -131,6 +134,9 @@ All settings are `SF_*` environment variables. See [backend/.env.example](backen
 | `SF_GITHUB_WEBHOOK_SECRET` | empty (webhook off) | HMAC secret for `/api/webhooks/github` |
 | `SF_GITHUB_TOKEN` | empty | Optional. Posts `commitly/pr-gate` commit statuses and opens auto-fix pull requests |
 | `SF_INCREMENTAL_PR_SCANS` | true | Scan only the files a PR changed |
+| `SF_ALERT_WEBHOOK_URL` | empty | Optional. Slack incoming webhook or any https URL; alerts on verdict changes and failed PR gates |
+| `SF_ALERT_WEBHOOK_SECRET` | empty | Optional. Signs each alert: `X-Commitly-Signature: sha256=<HMAC-SHA256 of the body>` |
+| `SF_HISTORY_MAX_COMMITS` | 500 | How many recent commits the git-history secret check covers |
 | `SF_LICENSE_LOOKUP` | false | Fill missing dependency licenses from the public PyPI / npm registries (sends package names and versions; off keeps scans offline) |
 | `SF_PR_MAX_NEW_HIGH` | 0 | New high findings a PR may introduce |
 | `SF_MAX_CONCURRENT_SCANS` | 1 | Worker pool size (4 measured as the best fit on a 4-core machine) |
@@ -144,7 +150,7 @@ All settings are `SF_*` environment variables. See [backend/.env.example](backen
 
 ## Evidence
 
-- **Tests:** 102 backend tests (pytest) and 15 frontend tests (vitest), plus lint, type check and production build. Scanner-dependent tests skip rather than fake results when a scanner is missing.
+- **Tests:** 112 backend tests (pytest) and 15 frontend tests (vitest), plus lint, type check and production build. Scanner-dependent tests skip rather than fake results when a scanner is missing.
   ```bash
   cd backend && python -m pytest -q
   cd frontend && npm test && npm run lint && npx tsc --noEmit && npm run build

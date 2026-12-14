@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     github_webhook_secret: str = ""  # required to accept GitHub webhooks (HMAC-SHA256)
     github_token: str = ""  # optional: post a commit status on scanned pull requests (repo:status scope)
     pr_max_new_high: int = 0
+    alert_webhook_url: str = ""  # optional: Slack incoming webhook or any https endpoint; alerts on verdict changes and failed PR gates
+    alert_webhook_secret: str = ""  # optional: HMAC-SHA256 signs each alert (X-Commitly-Signature)
+    history_max_commits: int = 500  # git history secret audit: how many recent commits to check
     incremental_pr_scans: bool = True  # PR scans cover only changed files and the scanners those files need
     license_lookup: bool = False  # fill missing licenses from PyPI / npm registries (network; off keeps scans offline)
     risk_weights: str = ""  # JSON overrides for engine.risk.DEFAULT_WEIGHTS

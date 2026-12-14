@@ -82,6 +82,20 @@ Distribution names are mapped to import names where they differ (`pyyaml` → `y
 * **Policies:** `license_categories` rules. Defaults: block network copyleft, source-available and proprietary; require approval for strong copyleft. `prohibited_licenses` now compares exact SPDX ids, so banning `GPL-3.0` no longer matches `LGPL-3.0`.
 * **Not legal advice:** obligations depend on how the software is distributed, and every view says so. License findings are left out of the OWASP report.
 
+## Secrets in git history
+`engine/history.py`, `POST /api/repositories/{id}/history-secrets` (runs in the background; the card polls). A deeper clone
+(`--depth SF_HISTORY_MAX_COMMITS`, hooks disabled) goes to a temporary folder and `gitleaks git --redact` checks it. Each hit is
+compared with the open Gitleaks findings of today's code by (file, rule): a match is *still in the code*, otherwise *deleted, still
+in history*. Results live in `history_audits`, apart from findings, because a deleted key no longer changes the code's verdict
+but still has to be rotated. The bundled samples get a three-commit history built by Commitly itself (import, add a deploy file
+with a fabricated token, delete it); an uploaded `.git` is never used.
+
+## Release report and alerts
+`GET /api/repositories/{id}/release-report.md` assembles the latest non-simulated evaluation, its policy decisions with versions,
+the scan and scanner versions it came from, the top ten open issues by risk, license findings and the latest history check, then
+appends a SHA-256 of the body. `integrations/alerts.py` posts on a verdict change (not on every scan, and not for a clean first
+scan) and on a failed PR gate, from a daemon thread with a 10 s timeout so a slow receiver never delays a scan.
+
 ## Compliance mapping
 `engine/compliance.py` maps each open finding to an OWASP Top 10 (2021) category:
 * first by its CWE ids, using OWASP's published CWE lists;
