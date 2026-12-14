@@ -30,7 +30,7 @@ def gitleaks_exe() -> str | None:
 
 def run_gitleaks(exe: str, repo_dir: Path, out_dir: Path, max_commits: int, timeout: int = 300) -> list[dict]:
     report = out_dir / "history.json"
-    cmd = [exe, "git", str(repo_dir), "--log-opts", f"--max-count={int(max_commits)}", "--report-format", "json",
+    cmd = [exe, "git", str(Path(repo_dir).resolve()), "--log-opts", f"--max-count={int(max_commits)}", "--report-format", "json",
            "--report-path", str(report), "--redact", "--exit-code", "0", "--no-banner", "--log-level", "error"]
     subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=minimal_env(), cwd=str(out_dir), check=True)
     return json.loads(report.read_text() or "[]") or []
