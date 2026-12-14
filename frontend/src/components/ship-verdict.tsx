@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import useSWR from "swr";
-import { ArrowRight, CheckCircle2, CircleAlert, ShieldAlert, TriangleAlert } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, CircleAlert, ShieldAlert, TriangleAlert, X } from "lucide-react";
 import { fetcher, type Finding, type Page, type ReleaseEvaluation, type Repository } from "@/lib/api";
 import { reason, VERDICT, whatAndWhere } from "@/lib/humanize";
 import { Card } from "@/components/ui/card";
@@ -99,6 +99,45 @@ export function ScoreRing({ value, label, color, className }: { value: number | 
   );
 }
 
+const CHECKS = [
+  { label: "Secrets", category: "secret" },
+  { label: "Code", category: "sast" },
+  { label: "Dependencies", category: "dependency,container" },
+  { label: "Infra", category: "iac" },
+  { label: "Licenses", category: "license" },
+] as const;
+const RANK: Record<string, number> = { critical: 2, high: 2, medium: 1, low: 1, info: 0 };
+const GATE = [
+  { icon: Check, cls: "bg-emerald-500/15 text-emerald-300", say: "clear" },
+  { icon: TriangleAlert, cls: "bg-sev-medium/15 text-yellow-200", say: "medium or low issues open" },
+  { icon: X, cls: "bg-sev-critical/15 text-red-300", say: "critical or high issues open" },
+] as const;
+
+/** One check: the worst open severity in these categories for this repository. */
+function Gate({ repoId, label, category }: { repoId: string; label: string; category: string }) {
+  const { data } = useSWR<Page<Finding>>(`/api/findings?status=open&sort=severity&page_size=1&repository_id=${repoId}&category=${category}`, fetcher);
+  const level = data ? (data.items[0] ? RANK[data.items[0].severity] ?? 0 : 0) : null;
+  const g = level == null ? null : GATE[level];
+  const Icon = g?.icon;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted" title={g ? `${label}: ${g.say}` : label}>
+      <span className={cn("flex size-5 items-center justify-center rounded-full", g ? g.cls : "bg-border")}>
+        {Icon && <Icon className="size-3" strokeWidth={3} aria-hidden />}
+      </span>
+      {label}<span className="sr-only">{g ? `: ${g.say}` : ""}</span>
+    </span>
+  );
+}
+
+/** The five release checks for a repository, from its open findings. */
+export function GateRow({ repoId }: { repoId: string }) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5" aria-label="Checks">
+      {CHECKS.map((c) => <Gate key={c.label} repoId={repoId} label={c.label} category={c.category} />)}
+    </span>
+  );
+}
+
 /** Overview hero: overall verdict with a readiness ring, then every repository's verdict, worst first. */
 export function ShipOverview({ readiness, className }: { readiness?: number | null; className?: string }) {
   const { data } = useSWR<Page<Repository>>("/api/repositories?page_size=50", fetcher);
@@ -123,10 +162,13 @@ export function ShipOverview({ readiness, className }: { readiness?: number | nu
           const rv = VERDICT[r.release_status!];
           return (
             <li key={r.id}>
-              <Link href={`/repositories/${r.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-black/25 px-3.5 py-2.5 text-sm transition-colors hover:bg-black/40">
-                <span className="min-w-0 flex-1 basis-40 truncate font-medium">{r.name}</span>
-                <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", PILL[r.release_status!])}>{rv.word}</span>
-                {r.security_score != null && <span className="font-mono text-xs tabular-nums text-muted" title="Security score">{r.security_score}</span>}
+              <Link href={`/repositories/${r.id}`} className="block rounded-lg bg-black/25 px-3.5 py-3 text-sm transition-colors hover:bg-black/40">
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <span className="min-w-0 flex-1 basis-40 truncate font-medium">{r.name}</span>
+                  <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", PILL[r.release_status!])}>{rv.word}</span>
+                  {r.security_score != null && <span className="font-mono text-xs tabular-nums text-muted" title="Security score">{r.security_score}</span>}
+                </span>
+                <span className="mt-2.5 block"><GateRow repoId={r.id} /></span>
               </Link>
             </li>);
         })}</ul>
