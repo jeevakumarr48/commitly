@@ -2,19 +2,19 @@
 
 /* Commitly dark-first theme (shadcn-style tokens) */
 :root {
-  --background: #0a0f1c;
-  --surface: #0f1626;
-  --surface-2: #141d31;
-  --border: #1f2a40;
-  --foreground: #e6ebf5;
-  --muted: #8a97b1;
+  --background: #070b14;
+  --surface: #0e1424;
+  --surface-2: #142038;
+  --border: #1c2539;
+  --foreground: #e8edf7;
+  --muted: #9aa6bf;
   --primary: #3b82f6;
   --accent: #22d3ee;
-  --violet: #8b5cf6;
+  --violet: #a78bfa;
   --sev-critical: #ef4444;
   --sev-high: #f97316;
   --sev-medium: #eab308;
-  --sev-low: #3b82f6;
+  --sev-low: #60a5fa;
   --sev-info: #64748b;
   color-scheme: dark;
 }
@@ -34,14 +34,15 @@
   --color-sev-medium: var(--sev-medium);
   --color-sev-low: var(--sev-low);
   --color-sev-info: var(--sev-info);
-  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Inter, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", Consolas, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, "Segoe UI", Inter, sans-serif;
+  font-family: "Inter Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  font-feature-settings: "cv11", "ss01";
 }
 
 * { border-color: var(--border); }

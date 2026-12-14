@@ -84,8 +84,8 @@ export function TrendsCard({ repositoryId }: { repositoryId?: string }) {
 
 function Mini({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-border bg-surface-2/40 px-3 py-2">
-      <p className="text-[11px] uppercase tracking-wider text-muted">{label}</p>
+    <div className="rounded-lg border border-border bg-surface-2/40 px-3.5 py-2.5">
+      <p className="text-[13px] text-muted">{label}</p>
       <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
     </div>
   );

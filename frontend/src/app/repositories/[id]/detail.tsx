@@ -151,19 +151,19 @@ export function RepositoryDetail() {
       <div className="mt-6"><LiveActivity repositoryId={id} limit={10} /></div>
 
       <Card className="mt-6"><CardHeader><CardTitle className="flex items-center gap-2"><Gavel className="size-4 text-accent" />Release readiness</CardTitle>
-        <div className="flex items-center gap-3">{release && <><Badge tone={release.status}>{release.status}</Badge>
+        <div className="flex flex-wrap items-center gap-3">{release && <><Badge tone={release.status}>{release.status}</Badge>
           <span className="text-sm tabular-nums">{release.readiness_score}/100</span></>}
           {release && <Button size="sm" variant="outline" title="Verdict, policy decisions, scanner versions, issues to fix first, licenses and history secrets, as one Markdown file"
             onClick={() => download(`/api/repositories/${id}/release-report.md`).catch((e) => toast.error(e.message))}><FileText />Release report</Button>}
           <Button size="sm" variant="outline" onClick={evaluate}>Evaluate release</Button></div></CardHeader>
         <CardContent>{!release ? <p className="text-sm text-muted">Not evaluated yet. Evaluation runs automatically after every scan.</p> : (
           <div className="grid gap-6 md:grid-cols-2">
-            <div><p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Why</p>
+            <div><p className="mb-2 text-[13px] font-medium text-muted">Why</p>
               {release.reasons.length === 0 ? <p className="text-sm text-emerald-400">All enabled policies pass.</p> : (
                 <ul className="space-y-1.5 text-sm">{release.reasons.map((r) => (
                   <li key={r.text} className="flex gap-2"><Badge tone={r.type === "blocking" ? "blocked" : r.type === "warning" ? "warnings" : "info"}>{r.type.replace("_", " ")}</Badge><span>{r.text}</span></li>))}</ul>)}
               <p className="mt-3 text-[11px] text-muted">Policy decisions override the score: any blocking policy caps it below 40. Evaluated {formatDate(release.created_at)}.</p></div>
-            <div><p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Policy decisions</p>
+            <div><p className="mb-2 text-[13px] font-medium text-muted">Policy decisions</p>
               <ul className="divide-y divide-border text-xs">{release.decisions.map((d) => (
                 <li key={d.policy_key} className="flex items-center justify-between gap-2 py-1.5"><span><code>{d.policy_key}</code> <span className="text-muted">v{d.policy_version} · {d.reason}</span></span>
                   <Badge tone={d.result === "pass" ? "ready" : d.result === "fail" ? "blocked" : d.result === "warn" ? "warnings" : "neutral"}>{d.result.replace("_", " ")}</Badge></li>))}</ul></div>

@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 export function LiveIndicator() {
   const { connected } = useLive();
   return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] text-muted" role="status" aria-live="polite">
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted" role="status" aria-live="polite">
       <span className={`size-2 rounded-full ${connected ? "animate-pulse bg-emerald-400" : "bg-sev-medium"}`} />
       {connected ? "Live" : "Reconnecting…"}
     </span>
