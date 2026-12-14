@@ -7,6 +7,9 @@
 ![Tests](https://img.shields.io/badge/tests-127%20passing-brightgreen)
 ![Cost](https://img.shields.io/badge/cost-%240%20·%20self--hosted-0b7a4b)
 
+**Demo video (4 min):** [![Watch the Commitly demo on YouTube](https://img.youtube.com/vi/S3QzLMFdIOY/hqdefault.jpg)](https://youtu.be/S3QzLMFdIOY)  
+https://youtu.be/S3QzLMFdIOY
+
 **Live demo:** https://commitly-k4z4.onrender.com (no install needed; free host, so the first load can take about a minute while it wakes up). It shows the labeled sample app and its sample pull request, scanned by the real scanners when the demo was built; new scans are off because the free host has 512 MB ([deploy/render](deploy/render/Dockerfile)). Run your own in one command: `docker build -t commitly . && docker run -p 7860:7860 commitly` ([docs/DEPLOY.md](docs/DEPLOY.md)).
 
 **Real-time Secure SDLC platform.** Commitly runs the open-source scanners teams already trust, turns their output into one deduplicated, risk-ranked list, and gives every commit, pull request and release a clear, explainable **ship / don't ship** decision, live.
