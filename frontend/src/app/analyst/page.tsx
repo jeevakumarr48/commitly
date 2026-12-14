@@ -35,10 +35,10 @@ export default function AnalystPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <Card><CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4 text-accent" />Provider</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">{status ? <>
-            <p className="flex justify-between"><span className="text-muted">Active</span><Badge tone={status.active === "claude" ? "demo" : "neutral"}>{status.active === "claude" ? "Claude API" : "Rule-based engine"}</Badge></p>
-            <p className="flex justify-between"><span className="text-muted">Claude API</span>{status.claude_configured ? status.claude_model : "not configured"}</p>
-            <p className="flex justify-between"><span className="text-muted">Local model</span><span className="text-xs">{status.local_model}</span></p>
-            <p className="flex justify-between"><span className="text-muted">Fallback</span>Rule-based (always on)</p>
+            <p className="flex justify-between gap-3"><span className="text-muted">Active</span><Badge tone={status.active === "claude" ? "demo" : "neutral"}>{status.active === "claude" ? "Claude API" : "Rule-based engine"}</Badge></p>
+            <p className="flex justify-between gap-3"><span className="text-muted">Claude API</span>{status.claude_configured ? status.claude_model : "not configured"}</p>
+            <p className="flex justify-between gap-3"><span className="text-muted">Local model</span><span className="min-w-0 break-all text-right text-xs">{status.local_model}</span></p>
+            <p className="flex justify-between gap-3"><span className="text-muted">Fallback</span>Rule-based (always on)</p>
             <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-muted">
               <li>Only the finding, a short redacted snippet and repo metadata are sent. Never the whole repository.</li>
               <li>Repository content is fenced as untrusted data; embedded instructions are ignored.</li>

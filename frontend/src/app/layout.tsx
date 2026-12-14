@@ -4,6 +4,8 @@ import { Toaster } from "sonner";
 import { MobileNav, Sidebar } from "@/components/sidebar";
 import { DemoBanner } from "@/components/demo-banner";
 import { LiveProvider } from "@/lib/live";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -21,7 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <div className="flex min-w-0 flex-1 flex-col">
             <DemoBanner />
             <Suspense fallback={null}><MobileNav /></Suspense>
-            <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">{children}</main>
+            <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 md:px-8 md:py-7">{children}</main>
           </div>
         </div>
         </LiveProvider>

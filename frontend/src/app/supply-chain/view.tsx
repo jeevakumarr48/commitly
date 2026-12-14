@@ -54,8 +54,8 @@ export function SupplyChain() {
             <Stat label="Dependencies" value={data.dependencies.length} hint="From Trivy package inventory" />
             <Stat label="Vulnerable packages" value={data.vulnerable_dependencies} tone={data.vulnerable_dependencies ? "critical" : "good"} />
             <Stat label="SBOM components" value={data.sbom_available ? data.components.length : "—"} hint={data.sbom_available ? "Syft" : "Syft not run / not installed"} />
-            <Card className="p-4"><p className="text-[11px] font-medium uppercase tracking-wider text-muted">SBOM export</p>
-              <div className="mt-3 flex gap-2">
+            <Card className="p-5"><p className="text-[13px] text-muted">SBOM export</p>
+              <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" disabled={!data.exports.cyclonedx}
                   onClick={() => download(`/api/sbom/${repoId}/export?format=cyclonedx`).catch((e) => toast.error(e.message))}><Download />CycloneDX</Button>
                 <Button size="sm" variant="outline" disabled={!data.exports.spdx}
@@ -74,7 +74,7 @@ export function SupplyChain() {
               <Table><THead><TR><TH>Package</TH><TH>Version</TH><TH>Ecosystem</TH><TH>License</TH><TH>Vulns</TH><TH>Risk</TH><TH>Manifest</TH></TR></THead>
                 <tbody>{deps.slice(0, 300).map((d) => (
                   <TR key={`${d.ecosystem}:${d.name}@${d.version}:${d.manifest}`}>
-                    <TD className="font-medium">{d.name}{d.direct && <span className="ml-1 text-[10px] text-muted">direct</span>}</TD>
+                    <TD className="font-medium">{d.name}{d.direct && <span className="ml-1 text-[11px] text-muted">direct</span>}</TD>
                     <TD className="font-mono text-xs">{d.version}</TD><TD className="text-xs">{d.ecosystem}</TD>
                     <TD className="text-xs text-muted">{d.license ?? "not reported"}</TD>
                     <TD className="tabular-nums">{d.vulnerabilities}</TD><TD><Badge tone={RISK_TONE[d.risk] ?? "neutral"}>{d.risk}</Badge></TD>
