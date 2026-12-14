@@ -4,7 +4,6 @@ import useSWR from "swr";
 import { ArrowRight, Check, CheckCircle2, CircleAlert, ShieldAlert, TriangleAlert, X } from "lucide-react";
 import { fetcher, type Finding, type Page, type ReleaseEvaluation, type Repository } from "@/lib/api";
 import { reason, VERDICT, whatAndWhere } from "@/lib/humanize";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -48,12 +47,13 @@ export function ShipVerdict({ repo }: { repo: Repository }) {
   const Icon = ICON[status];
   const reasons = ev?.reasons ?? [];
   return (
-    <Card className={cn("p-5 ring-1", v.ring)}>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-muted">Can we ship {repo.name}?</p>
-          <p className={cn("mt-2 flex items-center gap-2 text-2xl font-semibold", v.tone)}><Icon className="size-7" />{v.word}</p>
+    <section aria-label={`Can we ship ${repo.name}?`} className={cn("min-w-0 rounded-2xl border p-5 md:p-6", HERO[status])}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Can we ship {repo.name}?</p>
+          <p className={cn("mt-2 flex items-center gap-2 text-2xl font-bold tracking-tight md:text-[28px]", v.tone)}><Icon className="size-7 shrink-0" />{v.word}</p>
           <p className="mt-1 text-sm text-muted">{v.say}</p>
+          <div className="mt-4"><GateRow repoId={repo.id} /></div>
           {reasons.length > 0 && (
             <ul className="mt-4 space-y-2 text-sm">{reasons.slice(0, 5).map((r) => {
               const { title, detail } = reason(r);
@@ -67,7 +67,7 @@ export function ShipVerdict({ repo }: { repo: Repository }) {
         </div>
         <FixFirst repoId={repo.id} />
       </div>
-    </Card>
+    </section>
   );
 }
 

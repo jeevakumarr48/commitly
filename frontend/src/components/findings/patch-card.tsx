@@ -32,15 +32,15 @@ export function PatchCard({ p, onChange }: { p: Patch; onChange: () => void }) {
           <span key={i} className={l.startsWith("+") && !l.startsWith("+++") ? "text-emerald-400" : l.startsWith("-") && !l.startsWith("---") ? "text-sev-critical" : "text-muted"}>{l + "\n"}</span>))}</pre>
       ) : (p.before_code || p.after_code) && (
         <div className="grid gap-2 md:grid-cols-2">
-          <div><p className="mb-1 text-[11px] uppercase tracking-wider text-muted">Before (illustrative)</p><pre className="overflow-x-auto rounded bg-background p-3 font-mono text-xs">{p.before_code}</pre></div>
-          <div><p className="mb-1 text-[11px] uppercase tracking-wider text-muted">After (illustrative)</p><pre className="overflow-x-auto rounded bg-background p-3 font-mono text-xs">{p.after_code}</pre></div>
+          <div><p className="mb-1 text-[13px] text-muted">Before (illustrative)</p><pre className="overflow-x-auto rounded bg-background p-3 font-mono text-xs">{p.before_code}</pre></div>
+          <div><p className="mb-1 text-[13px] text-muted">After (illustrative)</p><pre className="overflow-x-auto rounded bg-background p-3 font-mono text-xs">{p.after_code}</pre></div>
         </div>)}
       <div className="grid gap-3 text-xs md:grid-cols-3">
-        <div><p className="mb-1 font-semibold uppercase tracking-wider text-muted">Validation</p>
+        <div><p className="mb-1 font-medium text-muted">Validation</p>
           <ul className="space-y-1">{p.validations.map((v) => <li key={v.check} className="flex items-start gap-2"><Badge tone={RESULT_TONE[v.result]}>{v.result}</Badge><span>{v.check.replace(/_/g, " ")}{v.details && <span className="text-muted"> · {v.details}</span>}</span></li>)}</ul></div>
-        <div><p className="mb-1 font-semibold uppercase tracking-wider text-muted">Before merging</p>
+        <div><p className="mb-1 font-medium text-muted">Before merging</p>
           <ul className="list-disc space-y-1 pl-4">{p.validation_requirements?.map((r) => <li key={r}>{r}</li>)}</ul></div>
-        <div><p className="mb-1 font-semibold uppercase tracking-wider text-muted">Side effects</p>
+        <div><p className="mb-1 font-medium text-muted">Side effects</p>
           <ul className="list-disc space-y-1 pl-4">{p.side_effects?.map((r) => <li key={r}>{r}</li>)}</ul></div>
       </div>
       <p className="text-[11px] text-muted">Commitly never applies, commits or merges patches. A suggestion is not safe just because it was generated; review and test it.</p>
